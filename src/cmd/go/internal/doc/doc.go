@@ -150,6 +150,8 @@ Flags:
 	-u
 		Show documentation for unexported as well as exported
 		symbols, methods, and fields.
+		This is the default if the requested symbol, method, or field
+		starts with a lower-case letter.
 `,
 }
 
@@ -262,6 +264,14 @@ func do(ctx context.Context, writer io.Writer, flagSet *flag.FlagSet, args []str
 		}
 
 		symbol, method = parseSymbol(flagSet, sym)
+
+		// Always show documentation for explicitly-requested identifiers.
+		// The pkgsite server behind -http does not show unexported ones.
+		// The empty string is not an exported identifier, so check for it.
+		if !serveHTTP && (symbol != "" && !token.IsExported(symbol) || method != "" && !token.IsExported(method)) {
+			unexported = true
+		}
+
 		pkg := parsePackage(writer, buildPackage, userPath)
 		paths = append(paths, pkg.prettyPath())
 
