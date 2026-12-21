@@ -11,6 +11,9 @@
 // See ../magic.go for a detailed description of these algorithms.
 // See test/codegen/divmod.go for tests.
 // See divmod.rules for other division rules that run after these.
+//
+// Comparisons of a quotient with a constant (x/c == k, x/c < k, ...)
+// are here too: they must also match before divmod expands the division.
 
 // Divisiblity by unsigned or signed power of two.
 (Eq(8|16|32|64)  x (Mul(8|16|32|64) <t> (Div(8|16|32|64)u x (Const(8|16|32|64) [c])) (Const(8|16|32|64) [c])))
@@ -165,3 +168,61 @@
       (Add64 <t> (Mul64 <t> x (Const64 <t> [int64(sdivisible64(c).M)]))
         (Const64 <t> [int64(sdivisible64(c).A)]))
       (Const64 <t> [int64(64 - sdivisible64(c).K)])))
+
+// Comparisons of x/c with a constant k don't need the division.
+// The values of x for which x/c == k are the interval [lo, hi], so
+//     x/c == k   becomes   lo <= x && x <= hi, or x-lo <= hi-lo (unsigned)
+//     x/c <  k   becomes   x < lo
+//     x/c <= k   becomes   x <= hi
+//     k <  x/c   becomes   hi < x
+//     k <= x/c   becomes   lo <= x
+// udivRange and sdivRange compute lo and hi.
+// udivRangeOK and sdivRangeOK report whether lo and hi fit in the type of x.
+
+// Unsigned.
+(Eq(8|16|32|64) div:(Div(8|16|32|64)u <t> x (Const(8|16|32|64) [c])) (Const(8|16|32|64) [k]))
+  && div.Uses == 1 && udivRangeOK(c, k) =>
+  (Leq(8|16|32|64)U
+    (Sub(8|16|32|64) <t> x (Const(8|16|32|64) <t> [udivRange(c, k).lo]))
+    (Const(8|16|32|64) <t> [udivRange(c, k).size]))
+(Neq(8|16|32|64) div:(Div(8|16|32|64)u <t> x (Const(8|16|32|64) [c])) (Const(8|16|32|64) [k]))
+  && div.Uses == 1 && udivRangeOK(c, k) =>
+  (Less(8|16|32|64)U
+    (Const(8|16|32|64) <t> [udivRange(c, k).size])
+    (Sub(8|16|32|64) <t> x (Const(8|16|32|64) <t> [udivRange(c, k).lo])))
+(Less(8|16|32|64)U div:(Div(8|16|32|64)u <t> x (Const(8|16|32|64) [c])) (Const(8|16|32|64) [k]))
+  && div.Uses == 1 && udivRangeOK(c, k) =>
+  (Less(8|16|32|64)U x (Const(8|16|32|64) <t> [udivRange(c, k).lo]))
+(Leq(8|16|32|64)U div:(Div(8|16|32|64)u <t> x (Const(8|16|32|64) [c])) (Const(8|16|32|64) [k]))
+  && div.Uses == 1 && udivRangeOK(c, k) =>
+  (Leq(8|16|32|64)U x (Const(8|16|32|64) <t> [udivRange(c, k).hi]))
+(Less(8|16|32|64)U (Const(8|16|32|64) [k]) div:(Div(8|16|32|64)u <t> x (Const(8|16|32|64) [c])))
+  && div.Uses == 1 && udivRangeOK(c, k) =>
+  (Less(8|16|32|64)U (Const(8|16|32|64) <t> [udivRange(c, k).hi]) x)
+(Leq(8|16|32|64)U (Const(8|16|32|64) [k]) div:(Div(8|16|32|64)u <t> x (Const(8|16|32|64) [c])))
+  && div.Uses == 1 && udivRangeOK(c, k) =>
+  (Leq(8|16|32|64)U (Const(8|16|32|64) <t> [udivRange(c, k).lo]) x)
+
+// Signed.
+(Eq(8|16|32|64) div:(Div(8|16|32|64) <t> x (Const(8|16|32|64) [c])) (Const(8|16|32|64) [k]))
+  && div.Uses == 1 && sdivRangeOK(c, k) =>
+  (Leq(8|16|32|64)U
+    (Sub(8|16|32|64) <t> x (Const(8|16|32|64) <t> [sdivRange(c, k).lo]))
+    (Const(8|16|32|64) <t> [sdivRange(c, k).size]))
+(Neq(8|16|32|64) div:(Div(8|16|32|64) <t> x (Const(8|16|32|64) [c])) (Const(8|16|32|64) [k]))
+  && div.Uses == 1 && sdivRangeOK(c, k) =>
+  (Less(8|16|32|64)U
+    (Const(8|16|32|64) <t> [sdivRange(c, k).size])
+    (Sub(8|16|32|64) <t> x (Const(8|16|32|64) <t> [sdivRange(c, k).lo])))
+(Less(8|16|32|64) div:(Div(8|16|32|64) <t> x (Const(8|16|32|64) [c])) (Const(8|16|32|64) [k]))
+  && div.Uses == 1 && sdivRangeOK(c, k) =>
+  (Less(8|16|32|64) x (Const(8|16|32|64) <t> [sdivRange(c, k).lo]))
+(Leq(8|16|32|64) div:(Div(8|16|32|64) <t> x (Const(8|16|32|64) [c])) (Const(8|16|32|64) [k]))
+  && div.Uses == 1 && sdivRangeOK(c, k) =>
+  (Leq(8|16|32|64) x (Const(8|16|32|64) <t> [sdivRange(c, k).hi]))
+(Less(8|16|32|64) (Const(8|16|32|64) [k]) div:(Div(8|16|32|64) <t> x (Const(8|16|32|64) [c])))
+  && div.Uses == 1 && sdivRangeOK(c, k) =>
+  (Less(8|16|32|64) (Const(8|16|32|64) <t> [sdivRange(c, k).hi]) x)
+(Leq(8|16|32|64) (Const(8|16|32|64) [k]) div:(Div(8|16|32|64) <t> x (Const(8|16|32|64) [c])))
+  && div.Uses == 1 && sdivRangeOK(c, k) =>
+  (Leq(8|16|32|64) (Const(8|16|32|64) <t> [sdivRange(c, k).lo]) x)

@@ -410,3 +410,59 @@ func TestDivisibleSigned(t *testing.T) {
 		}
 	}
 }
+
+func TestDivRangeExhaustive8(t *testing.T) {
+	for c := -128; c < 128; c++ {
+		for k := -128; k < 128; k++ {
+			// Signed.
+			lo, hi, ok := ssa.SdivRange(8, int64(c), int64(k))
+			if c > 0 {
+				// The complete interval, ignoring the range of int8.
+				var xs []int64
+				for x := -1 << 15; x < 1<<15; x++ {
+					if x/c == k {
+						xs = append(xs, int64(x))
+					}
+				}
+				min, max := xs[0], xs[len(xs)-1]
+				if ok && (lo != min || hi != max) {
+					t.Errorf("SdivRange(8, %d, %d) = %d, %d, want %d, %d", c, k, lo, hi, min, max)
+				}
+				// The lower limit is -127 to keep the function simple.
+				if want := min >= -127 && max <= 127; ok != want {
+					t.Errorf("SdivRange(8, %d, %d) ok = %v, want %v", c, k, ok, want)
+				}
+			} else if ok {
+				t.Errorf("SdivRange(8, %d, %d) succeeded", c, k)
+			}
+
+			// Unsigned.
+			ulo, uhi, ok := ssa.UdivRange(8, int64(c), int64(k))
+			d, q := uint64(uint8(c)), uint64(uint8(k))
+			if want := d != 0 && d*q+d-1 <= 255; ok != want {
+				t.Errorf("UdivRange(8, %d, %d) ok = %v, want %v", d, q, ok, want)
+			} else if ok && (ulo != d*q || uhi != d*q+d-1) {
+				t.Errorf("UdivRange(8, %d, %d) = %d, %d, want %d, %d", d, q, ulo, uhi, d*q, d*q+d-1)
+			}
+		}
+	}
+}
+
+func TestDivRange64(t *testing.T) {
+	const max = 1<<63 - 1
+	for _, c := range []int64{1, 2, 3, 10, 1 << 32, max/2 + 1, max} {
+		for _, k := range []int64{0, 1, 2, max/c - 1, max / c, max/c + 1, max} {
+			for _, k := range []int64{k, -k} {
+				lo, hi, ok := ssa.SdivRange(64, c, k)
+				if ok && (lo/c != k || hi/c != k || lo != -max && (lo-1)/c == k || hi != max && (hi+1)/c == k) {
+					t.Errorf("SdivRange(64, %d, %d) = %d, %d", c, k, lo, hi)
+				}
+			}
+			ulo, uhi, ok := ssa.UdivRange(64, c, k)
+			c, k := uint64(c), uint64(k)
+			if ok && (ulo/c != k || uhi/c != k || ulo != 0 && (ulo-1)/c == k || uhi != 1<<64-1 && (uhi+1)/c == k) {
+				t.Errorf("UdivRange(64, %d, %d) = %d, %d", c, k, ulo, uhi)
+			}
+		}
+	}
+}

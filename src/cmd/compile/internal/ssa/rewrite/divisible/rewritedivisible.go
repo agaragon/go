@@ -15,6 +15,38 @@ func RewriteValue(v *ssa.Value) bool {
 		return rewriteValue_OpEq64(v)
 	case ssaop.OpEq8:
 		return rewriteValue_OpEq8(v)
+	case ssaop.OpLeq16:
+		return rewriteValue_OpLeq16(v)
+	case ssaop.OpLeq16U:
+		return rewriteValue_OpLeq16U(v)
+	case ssaop.OpLeq32:
+		return rewriteValue_OpLeq32(v)
+	case ssaop.OpLeq32U:
+		return rewriteValue_OpLeq32U(v)
+	case ssaop.OpLeq64:
+		return rewriteValue_OpLeq64(v)
+	case ssaop.OpLeq64U:
+		return rewriteValue_OpLeq64U(v)
+	case ssaop.OpLeq8:
+		return rewriteValue_OpLeq8(v)
+	case ssaop.OpLeq8U:
+		return rewriteValue_OpLeq8U(v)
+	case ssaop.OpLess16:
+		return rewriteValue_OpLess16(v)
+	case ssaop.OpLess16U:
+		return rewriteValue_OpLess16U(v)
+	case ssaop.OpLess32:
+		return rewriteValue_OpLess32(v)
+	case ssaop.OpLess32U:
+		return rewriteValue_OpLess32U(v)
+	case ssaop.OpLess64:
+		return rewriteValue_OpLess64(v)
+	case ssaop.OpLess64U:
+		return rewriteValue_OpLess64U(v)
+	case ssaop.OpLess8:
+		return rewriteValue_OpLess8(v)
+	case ssaop.OpLess8U:
+		return rewriteValue_OpLess8U(v)
 	case ssaop.OpNeq16:
 		return rewriteValue_OpNeq16(v)
 	case ssaop.OpNeq32:
@@ -212,6 +244,78 @@ func rewriteValue_OpEq16(v *ssa.Value) bool {
 		}
 		break
 	}
+	// match: (Eq16 div:(Div16u <t> x (Const16 [c])) (Const16 [k]))
+	// cond: div.Uses == 1 && udivRangeOK(c, k)
+	// result: (Leq16U (Sub16 <t> x (Const16 <t> [udivRange(c, k).lo])) (Const16 <t> [udivRange(c, k).size]))
+	for {
+		for _i0 := 0; _i0 <= 1; _i0, v_0, v_1 = _i0+1, v_1, v_0 {
+			div := v_0
+			if div.Op != ssaop.OpDiv16u {
+				continue
+			}
+			t := div.Type
+			_ = div.Args[1]
+			x := div.Args[0]
+			div_1 := div.Args[1]
+			if div_1.Op != ssaop.OpConst16 {
+				continue
+			}
+			c := ssa.AuxIntToInt16(div_1.AuxInt)
+			if v_1.Op != ssaop.OpConst16 {
+				continue
+			}
+			k := ssa.AuxIntToInt16(v_1.AuxInt)
+			if !(div.Uses == 1 && udivRangeOK(c, k)) {
+				continue
+			}
+			v.Reset(ssaop.OpLeq16U)
+			v0 := b.NewValue0(v.Pos, ssaop.OpSub16, t)
+			v1 := b.NewValue0(v.Pos, ssaop.OpConst16, t)
+			v1.AuxInt = ssa.Int16ToAuxInt(udivRange(c, k).lo)
+			v0.AddArg2(x, v1)
+			v2 := b.NewValue0(v.Pos, ssaop.OpConst16, t)
+			v2.AuxInt = ssa.Int16ToAuxInt(udivRange(c, k).size)
+			v.AddArg2(v0, v2)
+			return true
+		}
+		break
+	}
+	// match: (Eq16 div:(Div16 <t> x (Const16 [c])) (Const16 [k]))
+	// cond: div.Uses == 1 && sdivRangeOK(c, k)
+	// result: (Leq16U (Sub16 <t> x (Const16 <t> [sdivRange(c, k).lo])) (Const16 <t> [sdivRange(c, k).size]))
+	for {
+		for _i0 := 0; _i0 <= 1; _i0, v_0, v_1 = _i0+1, v_1, v_0 {
+			div := v_0
+			if div.Op != ssaop.OpDiv16 {
+				continue
+			}
+			t := div.Type
+			_ = div.Args[1]
+			x := div.Args[0]
+			div_1 := div.Args[1]
+			if div_1.Op != ssaop.OpConst16 {
+				continue
+			}
+			c := ssa.AuxIntToInt16(div_1.AuxInt)
+			if v_1.Op != ssaop.OpConst16 {
+				continue
+			}
+			k := ssa.AuxIntToInt16(v_1.AuxInt)
+			if !(div.Uses == 1 && sdivRangeOK(c, k)) {
+				continue
+			}
+			v.Reset(ssaop.OpLeq16U)
+			v0 := b.NewValue0(v.Pos, ssaop.OpSub16, t)
+			v1 := b.NewValue0(v.Pos, ssaop.OpConst16, t)
+			v1.AuxInt = ssa.Int16ToAuxInt(sdivRange(c, k).lo)
+			v0.AddArg2(x, v1)
+			v2 := b.NewValue0(v.Pos, ssaop.OpConst16, t)
+			v2.AuxInt = ssa.Int16ToAuxInt(sdivRange(c, k).size)
+			v.AddArg2(v0, v2)
+			return true
+		}
+		break
+	}
 	return false
 }
 func rewriteValue_OpEq32(v *ssa.Value) bool {
@@ -397,6 +501,78 @@ func rewriteValue_OpEq32(v *ssa.Value) bool {
 				v.AddArg2(v0, v6)
 				return true
 			}
+		}
+		break
+	}
+	// match: (Eq32 div:(Div32u <t> x (Const32 [c])) (Const32 [k]))
+	// cond: div.Uses == 1 && udivRangeOK(c, k)
+	// result: (Leq32U (Sub32 <t> x (Const32 <t> [udivRange(c, k).lo])) (Const32 <t> [udivRange(c, k).size]))
+	for {
+		for _i0 := 0; _i0 <= 1; _i0, v_0, v_1 = _i0+1, v_1, v_0 {
+			div := v_0
+			if div.Op != ssaop.OpDiv32u {
+				continue
+			}
+			t := div.Type
+			_ = div.Args[1]
+			x := div.Args[0]
+			div_1 := div.Args[1]
+			if div_1.Op != ssaop.OpConst32 {
+				continue
+			}
+			c := ssa.AuxIntToInt32(div_1.AuxInt)
+			if v_1.Op != ssaop.OpConst32 {
+				continue
+			}
+			k := ssa.AuxIntToInt32(v_1.AuxInt)
+			if !(div.Uses == 1 && udivRangeOK(c, k)) {
+				continue
+			}
+			v.Reset(ssaop.OpLeq32U)
+			v0 := b.NewValue0(v.Pos, ssaop.OpSub32, t)
+			v1 := b.NewValue0(v.Pos, ssaop.OpConst32, t)
+			v1.AuxInt = ssa.Int32ToAuxInt(udivRange(c, k).lo)
+			v0.AddArg2(x, v1)
+			v2 := b.NewValue0(v.Pos, ssaop.OpConst32, t)
+			v2.AuxInt = ssa.Int32ToAuxInt(udivRange(c, k).size)
+			v.AddArg2(v0, v2)
+			return true
+		}
+		break
+	}
+	// match: (Eq32 div:(Div32 <t> x (Const32 [c])) (Const32 [k]))
+	// cond: div.Uses == 1 && sdivRangeOK(c, k)
+	// result: (Leq32U (Sub32 <t> x (Const32 <t> [sdivRange(c, k).lo])) (Const32 <t> [sdivRange(c, k).size]))
+	for {
+		for _i0 := 0; _i0 <= 1; _i0, v_0, v_1 = _i0+1, v_1, v_0 {
+			div := v_0
+			if div.Op != ssaop.OpDiv32 {
+				continue
+			}
+			t := div.Type
+			_ = div.Args[1]
+			x := div.Args[0]
+			div_1 := div.Args[1]
+			if div_1.Op != ssaop.OpConst32 {
+				continue
+			}
+			c := ssa.AuxIntToInt32(div_1.AuxInt)
+			if v_1.Op != ssaop.OpConst32 {
+				continue
+			}
+			k := ssa.AuxIntToInt32(v_1.AuxInt)
+			if !(div.Uses == 1 && sdivRangeOK(c, k)) {
+				continue
+			}
+			v.Reset(ssaop.OpLeq32U)
+			v0 := b.NewValue0(v.Pos, ssaop.OpSub32, t)
+			v1 := b.NewValue0(v.Pos, ssaop.OpConst32, t)
+			v1.AuxInt = ssa.Int32ToAuxInt(sdivRange(c, k).lo)
+			v0.AddArg2(x, v1)
+			v2 := b.NewValue0(v.Pos, ssaop.OpConst32, t)
+			v2.AuxInt = ssa.Int32ToAuxInt(sdivRange(c, k).size)
+			v.AddArg2(v0, v2)
+			return true
 		}
 		break
 	}
@@ -588,6 +764,78 @@ func rewriteValue_OpEq64(v *ssa.Value) bool {
 		}
 		break
 	}
+	// match: (Eq64 div:(Div64u <t> x (Const64 [c])) (Const64 [k]))
+	// cond: div.Uses == 1 && udivRangeOK(c, k)
+	// result: (Leq64U (Sub64 <t> x (Const64 <t> [udivRange(c, k).lo])) (Const64 <t> [udivRange(c, k).size]))
+	for {
+		for _i0 := 0; _i0 <= 1; _i0, v_0, v_1 = _i0+1, v_1, v_0 {
+			div := v_0
+			if div.Op != ssaop.OpDiv64u {
+				continue
+			}
+			t := div.Type
+			_ = div.Args[1]
+			x := div.Args[0]
+			div_1 := div.Args[1]
+			if div_1.Op != ssaop.OpConst64 {
+				continue
+			}
+			c := ssa.AuxIntToInt64(div_1.AuxInt)
+			if v_1.Op != ssaop.OpConst64 {
+				continue
+			}
+			k := ssa.AuxIntToInt64(v_1.AuxInt)
+			if !(div.Uses == 1 && udivRangeOK(c, k)) {
+				continue
+			}
+			v.Reset(ssaop.OpLeq64U)
+			v0 := b.NewValue0(v.Pos, ssaop.OpSub64, t)
+			v1 := b.NewValue0(v.Pos, ssaop.OpConst64, t)
+			v1.AuxInt = ssa.Int64ToAuxInt(udivRange(c, k).lo)
+			v0.AddArg2(x, v1)
+			v2 := b.NewValue0(v.Pos, ssaop.OpConst64, t)
+			v2.AuxInt = ssa.Int64ToAuxInt(udivRange(c, k).size)
+			v.AddArg2(v0, v2)
+			return true
+		}
+		break
+	}
+	// match: (Eq64 div:(Div64 <t> x (Const64 [c])) (Const64 [k]))
+	// cond: div.Uses == 1 && sdivRangeOK(c, k)
+	// result: (Leq64U (Sub64 <t> x (Const64 <t> [sdivRange(c, k).lo])) (Const64 <t> [sdivRange(c, k).size]))
+	for {
+		for _i0 := 0; _i0 <= 1; _i0, v_0, v_1 = _i0+1, v_1, v_0 {
+			div := v_0
+			if div.Op != ssaop.OpDiv64 {
+				continue
+			}
+			t := div.Type
+			_ = div.Args[1]
+			x := div.Args[0]
+			div_1 := div.Args[1]
+			if div_1.Op != ssaop.OpConst64 {
+				continue
+			}
+			c := ssa.AuxIntToInt64(div_1.AuxInt)
+			if v_1.Op != ssaop.OpConst64 {
+				continue
+			}
+			k := ssa.AuxIntToInt64(v_1.AuxInt)
+			if !(div.Uses == 1 && sdivRangeOK(c, k)) {
+				continue
+			}
+			v.Reset(ssaop.OpLeq64U)
+			v0 := b.NewValue0(v.Pos, ssaop.OpSub64, t)
+			v1 := b.NewValue0(v.Pos, ssaop.OpConst64, t)
+			v1.AuxInt = ssa.Int64ToAuxInt(sdivRange(c, k).lo)
+			v0.AddArg2(x, v1)
+			v2 := b.NewValue0(v.Pos, ssaop.OpConst64, t)
+			v2.AuxInt = ssa.Int64ToAuxInt(sdivRange(c, k).size)
+			v.AddArg2(v0, v2)
+			return true
+		}
+		break
+	}
 	return false
 }
 func rewriteValue_OpEq8(v *ssa.Value) bool {
@@ -776,6 +1024,1102 @@ func rewriteValue_OpEq8(v *ssa.Value) bool {
 		}
 		break
 	}
+	// match: (Eq8 div:(Div8u <t> x (Const8 [c])) (Const8 [k]))
+	// cond: div.Uses == 1 && udivRangeOK(c, k)
+	// result: (Leq8U (Sub8 <t> x (Const8 <t> [udivRange(c, k).lo])) (Const8 <t> [udivRange(c, k).size]))
+	for {
+		for _i0 := 0; _i0 <= 1; _i0, v_0, v_1 = _i0+1, v_1, v_0 {
+			div := v_0
+			if div.Op != ssaop.OpDiv8u {
+				continue
+			}
+			t := div.Type
+			_ = div.Args[1]
+			x := div.Args[0]
+			div_1 := div.Args[1]
+			if div_1.Op != ssaop.OpConst8 {
+				continue
+			}
+			c := ssa.AuxIntToInt8(div_1.AuxInt)
+			if v_1.Op != ssaop.OpConst8 {
+				continue
+			}
+			k := ssa.AuxIntToInt8(v_1.AuxInt)
+			if !(div.Uses == 1 && udivRangeOK(c, k)) {
+				continue
+			}
+			v.Reset(ssaop.OpLeq8U)
+			v0 := b.NewValue0(v.Pos, ssaop.OpSub8, t)
+			v1 := b.NewValue0(v.Pos, ssaop.OpConst8, t)
+			v1.AuxInt = ssa.Int8ToAuxInt(udivRange(c, k).lo)
+			v0.AddArg2(x, v1)
+			v2 := b.NewValue0(v.Pos, ssaop.OpConst8, t)
+			v2.AuxInt = ssa.Int8ToAuxInt(udivRange(c, k).size)
+			v.AddArg2(v0, v2)
+			return true
+		}
+		break
+	}
+	// match: (Eq8 div:(Div8 <t> x (Const8 [c])) (Const8 [k]))
+	// cond: div.Uses == 1 && sdivRangeOK(c, k)
+	// result: (Leq8U (Sub8 <t> x (Const8 <t> [sdivRange(c, k).lo])) (Const8 <t> [sdivRange(c, k).size]))
+	for {
+		for _i0 := 0; _i0 <= 1; _i0, v_0, v_1 = _i0+1, v_1, v_0 {
+			div := v_0
+			if div.Op != ssaop.OpDiv8 {
+				continue
+			}
+			t := div.Type
+			_ = div.Args[1]
+			x := div.Args[0]
+			div_1 := div.Args[1]
+			if div_1.Op != ssaop.OpConst8 {
+				continue
+			}
+			c := ssa.AuxIntToInt8(div_1.AuxInt)
+			if v_1.Op != ssaop.OpConst8 {
+				continue
+			}
+			k := ssa.AuxIntToInt8(v_1.AuxInt)
+			if !(div.Uses == 1 && sdivRangeOK(c, k)) {
+				continue
+			}
+			v.Reset(ssaop.OpLeq8U)
+			v0 := b.NewValue0(v.Pos, ssaop.OpSub8, t)
+			v1 := b.NewValue0(v.Pos, ssaop.OpConst8, t)
+			v1.AuxInt = ssa.Int8ToAuxInt(sdivRange(c, k).lo)
+			v0.AddArg2(x, v1)
+			v2 := b.NewValue0(v.Pos, ssaop.OpConst8, t)
+			v2.AuxInt = ssa.Int8ToAuxInt(sdivRange(c, k).size)
+			v.AddArg2(v0, v2)
+			return true
+		}
+		break
+	}
+	return false
+}
+func rewriteValue_OpLeq16(v *ssa.Value) bool {
+	v_1 := v.Args[1]
+	v_0 := v.Args[0]
+	b := v.Block
+	// match: (Leq16 div:(Div16 <t> x (Const16 [c])) (Const16 [k]))
+	// cond: div.Uses == 1 && sdivRangeOK(c, k)
+	// result: (Leq16 x (Const16 <t> [sdivRange(c, k).hi]))
+	for {
+		div := v_0
+		if div.Op != ssaop.OpDiv16 {
+			break
+		}
+		t := div.Type
+		_ = div.Args[1]
+		x := div.Args[0]
+		div_1 := div.Args[1]
+		if div_1.Op != ssaop.OpConst16 {
+			break
+		}
+		c := ssa.AuxIntToInt16(div_1.AuxInt)
+		if v_1.Op != ssaop.OpConst16 {
+			break
+		}
+		k := ssa.AuxIntToInt16(v_1.AuxInt)
+		if !(div.Uses == 1 && sdivRangeOK(c, k)) {
+			break
+		}
+		v.Reset(ssaop.OpLeq16)
+		v0 := b.NewValue0(v.Pos, ssaop.OpConst16, t)
+		v0.AuxInt = ssa.Int16ToAuxInt(sdivRange(c, k).hi)
+		v.AddArg2(x, v0)
+		return true
+	}
+	// match: (Leq16 (Const16 [k]) div:(Div16 <t> x (Const16 [c])))
+	// cond: div.Uses == 1 && sdivRangeOK(c, k)
+	// result: (Leq16 (Const16 <t> [sdivRange(c, k).lo]) x)
+	for {
+		if v_0.Op != ssaop.OpConst16 {
+			break
+		}
+		k := ssa.AuxIntToInt16(v_0.AuxInt)
+		div := v_1
+		if div.Op != ssaop.OpDiv16 {
+			break
+		}
+		t := div.Type
+		_ = div.Args[1]
+		x := div.Args[0]
+		div_1 := div.Args[1]
+		if div_1.Op != ssaop.OpConst16 {
+			break
+		}
+		c := ssa.AuxIntToInt16(div_1.AuxInt)
+		if !(div.Uses == 1 && sdivRangeOK(c, k)) {
+			break
+		}
+		v.Reset(ssaop.OpLeq16)
+		v0 := b.NewValue0(v.Pos, ssaop.OpConst16, t)
+		v0.AuxInt = ssa.Int16ToAuxInt(sdivRange(c, k).lo)
+		v.AddArg2(v0, x)
+		return true
+	}
+	return false
+}
+func rewriteValue_OpLeq16U(v *ssa.Value) bool {
+	v_1 := v.Args[1]
+	v_0 := v.Args[0]
+	b := v.Block
+	// match: (Leq16U div:(Div16u <t> x (Const16 [c])) (Const16 [k]))
+	// cond: div.Uses == 1 && udivRangeOK(c, k)
+	// result: (Leq16U x (Const16 <t> [udivRange(c, k).hi]))
+	for {
+		div := v_0
+		if div.Op != ssaop.OpDiv16u {
+			break
+		}
+		t := div.Type
+		_ = div.Args[1]
+		x := div.Args[0]
+		div_1 := div.Args[1]
+		if div_1.Op != ssaop.OpConst16 {
+			break
+		}
+		c := ssa.AuxIntToInt16(div_1.AuxInt)
+		if v_1.Op != ssaop.OpConst16 {
+			break
+		}
+		k := ssa.AuxIntToInt16(v_1.AuxInt)
+		if !(div.Uses == 1 && udivRangeOK(c, k)) {
+			break
+		}
+		v.Reset(ssaop.OpLeq16U)
+		v0 := b.NewValue0(v.Pos, ssaop.OpConst16, t)
+		v0.AuxInt = ssa.Int16ToAuxInt(udivRange(c, k).hi)
+		v.AddArg2(x, v0)
+		return true
+	}
+	// match: (Leq16U (Const16 [k]) div:(Div16u <t> x (Const16 [c])))
+	// cond: div.Uses == 1 && udivRangeOK(c, k)
+	// result: (Leq16U (Const16 <t> [udivRange(c, k).lo]) x)
+	for {
+		if v_0.Op != ssaop.OpConst16 {
+			break
+		}
+		k := ssa.AuxIntToInt16(v_0.AuxInt)
+		div := v_1
+		if div.Op != ssaop.OpDiv16u {
+			break
+		}
+		t := div.Type
+		_ = div.Args[1]
+		x := div.Args[0]
+		div_1 := div.Args[1]
+		if div_1.Op != ssaop.OpConst16 {
+			break
+		}
+		c := ssa.AuxIntToInt16(div_1.AuxInt)
+		if !(div.Uses == 1 && udivRangeOK(c, k)) {
+			break
+		}
+		v.Reset(ssaop.OpLeq16U)
+		v0 := b.NewValue0(v.Pos, ssaop.OpConst16, t)
+		v0.AuxInt = ssa.Int16ToAuxInt(udivRange(c, k).lo)
+		v.AddArg2(v0, x)
+		return true
+	}
+	return false
+}
+func rewriteValue_OpLeq32(v *ssa.Value) bool {
+	v_1 := v.Args[1]
+	v_0 := v.Args[0]
+	b := v.Block
+	// match: (Leq32 div:(Div32 <t> x (Const32 [c])) (Const32 [k]))
+	// cond: div.Uses == 1 && sdivRangeOK(c, k)
+	// result: (Leq32 x (Const32 <t> [sdivRange(c, k).hi]))
+	for {
+		div := v_0
+		if div.Op != ssaop.OpDiv32 {
+			break
+		}
+		t := div.Type
+		_ = div.Args[1]
+		x := div.Args[0]
+		div_1 := div.Args[1]
+		if div_1.Op != ssaop.OpConst32 {
+			break
+		}
+		c := ssa.AuxIntToInt32(div_1.AuxInt)
+		if v_1.Op != ssaop.OpConst32 {
+			break
+		}
+		k := ssa.AuxIntToInt32(v_1.AuxInt)
+		if !(div.Uses == 1 && sdivRangeOK(c, k)) {
+			break
+		}
+		v.Reset(ssaop.OpLeq32)
+		v0 := b.NewValue0(v.Pos, ssaop.OpConst32, t)
+		v0.AuxInt = ssa.Int32ToAuxInt(sdivRange(c, k).hi)
+		v.AddArg2(x, v0)
+		return true
+	}
+	// match: (Leq32 (Const32 [k]) div:(Div32 <t> x (Const32 [c])))
+	// cond: div.Uses == 1 && sdivRangeOK(c, k)
+	// result: (Leq32 (Const32 <t> [sdivRange(c, k).lo]) x)
+	for {
+		if v_0.Op != ssaop.OpConst32 {
+			break
+		}
+		k := ssa.AuxIntToInt32(v_0.AuxInt)
+		div := v_1
+		if div.Op != ssaop.OpDiv32 {
+			break
+		}
+		t := div.Type
+		_ = div.Args[1]
+		x := div.Args[0]
+		div_1 := div.Args[1]
+		if div_1.Op != ssaop.OpConst32 {
+			break
+		}
+		c := ssa.AuxIntToInt32(div_1.AuxInt)
+		if !(div.Uses == 1 && sdivRangeOK(c, k)) {
+			break
+		}
+		v.Reset(ssaop.OpLeq32)
+		v0 := b.NewValue0(v.Pos, ssaop.OpConst32, t)
+		v0.AuxInt = ssa.Int32ToAuxInt(sdivRange(c, k).lo)
+		v.AddArg2(v0, x)
+		return true
+	}
+	return false
+}
+func rewriteValue_OpLeq32U(v *ssa.Value) bool {
+	v_1 := v.Args[1]
+	v_0 := v.Args[0]
+	b := v.Block
+	// match: (Leq32U div:(Div32u <t> x (Const32 [c])) (Const32 [k]))
+	// cond: div.Uses == 1 && udivRangeOK(c, k)
+	// result: (Leq32U x (Const32 <t> [udivRange(c, k).hi]))
+	for {
+		div := v_0
+		if div.Op != ssaop.OpDiv32u {
+			break
+		}
+		t := div.Type
+		_ = div.Args[1]
+		x := div.Args[0]
+		div_1 := div.Args[1]
+		if div_1.Op != ssaop.OpConst32 {
+			break
+		}
+		c := ssa.AuxIntToInt32(div_1.AuxInt)
+		if v_1.Op != ssaop.OpConst32 {
+			break
+		}
+		k := ssa.AuxIntToInt32(v_1.AuxInt)
+		if !(div.Uses == 1 && udivRangeOK(c, k)) {
+			break
+		}
+		v.Reset(ssaop.OpLeq32U)
+		v0 := b.NewValue0(v.Pos, ssaop.OpConst32, t)
+		v0.AuxInt = ssa.Int32ToAuxInt(udivRange(c, k).hi)
+		v.AddArg2(x, v0)
+		return true
+	}
+	// match: (Leq32U (Const32 [k]) div:(Div32u <t> x (Const32 [c])))
+	// cond: div.Uses == 1 && udivRangeOK(c, k)
+	// result: (Leq32U (Const32 <t> [udivRange(c, k).lo]) x)
+	for {
+		if v_0.Op != ssaop.OpConst32 {
+			break
+		}
+		k := ssa.AuxIntToInt32(v_0.AuxInt)
+		div := v_1
+		if div.Op != ssaop.OpDiv32u {
+			break
+		}
+		t := div.Type
+		_ = div.Args[1]
+		x := div.Args[0]
+		div_1 := div.Args[1]
+		if div_1.Op != ssaop.OpConst32 {
+			break
+		}
+		c := ssa.AuxIntToInt32(div_1.AuxInt)
+		if !(div.Uses == 1 && udivRangeOK(c, k)) {
+			break
+		}
+		v.Reset(ssaop.OpLeq32U)
+		v0 := b.NewValue0(v.Pos, ssaop.OpConst32, t)
+		v0.AuxInt = ssa.Int32ToAuxInt(udivRange(c, k).lo)
+		v.AddArg2(v0, x)
+		return true
+	}
+	return false
+}
+func rewriteValue_OpLeq64(v *ssa.Value) bool {
+	v_1 := v.Args[1]
+	v_0 := v.Args[0]
+	b := v.Block
+	// match: (Leq64 div:(Div64 <t> x (Const64 [c])) (Const64 [k]))
+	// cond: div.Uses == 1 && sdivRangeOK(c, k)
+	// result: (Leq64 x (Const64 <t> [sdivRange(c, k).hi]))
+	for {
+		div := v_0
+		if div.Op != ssaop.OpDiv64 {
+			break
+		}
+		t := div.Type
+		_ = div.Args[1]
+		x := div.Args[0]
+		div_1 := div.Args[1]
+		if div_1.Op != ssaop.OpConst64 {
+			break
+		}
+		c := ssa.AuxIntToInt64(div_1.AuxInt)
+		if v_1.Op != ssaop.OpConst64 {
+			break
+		}
+		k := ssa.AuxIntToInt64(v_1.AuxInt)
+		if !(div.Uses == 1 && sdivRangeOK(c, k)) {
+			break
+		}
+		v.Reset(ssaop.OpLeq64)
+		v0 := b.NewValue0(v.Pos, ssaop.OpConst64, t)
+		v0.AuxInt = ssa.Int64ToAuxInt(sdivRange(c, k).hi)
+		v.AddArg2(x, v0)
+		return true
+	}
+	// match: (Leq64 (Const64 [k]) div:(Div64 <t> x (Const64 [c])))
+	// cond: div.Uses == 1 && sdivRangeOK(c, k)
+	// result: (Leq64 (Const64 <t> [sdivRange(c, k).lo]) x)
+	for {
+		if v_0.Op != ssaop.OpConst64 {
+			break
+		}
+		k := ssa.AuxIntToInt64(v_0.AuxInt)
+		div := v_1
+		if div.Op != ssaop.OpDiv64 {
+			break
+		}
+		t := div.Type
+		_ = div.Args[1]
+		x := div.Args[0]
+		div_1 := div.Args[1]
+		if div_1.Op != ssaop.OpConst64 {
+			break
+		}
+		c := ssa.AuxIntToInt64(div_1.AuxInt)
+		if !(div.Uses == 1 && sdivRangeOK(c, k)) {
+			break
+		}
+		v.Reset(ssaop.OpLeq64)
+		v0 := b.NewValue0(v.Pos, ssaop.OpConst64, t)
+		v0.AuxInt = ssa.Int64ToAuxInt(sdivRange(c, k).lo)
+		v.AddArg2(v0, x)
+		return true
+	}
+	return false
+}
+func rewriteValue_OpLeq64U(v *ssa.Value) bool {
+	v_1 := v.Args[1]
+	v_0 := v.Args[0]
+	b := v.Block
+	// match: (Leq64U div:(Div64u <t> x (Const64 [c])) (Const64 [k]))
+	// cond: div.Uses == 1 && udivRangeOK(c, k)
+	// result: (Leq64U x (Const64 <t> [udivRange(c, k).hi]))
+	for {
+		div := v_0
+		if div.Op != ssaop.OpDiv64u {
+			break
+		}
+		t := div.Type
+		_ = div.Args[1]
+		x := div.Args[0]
+		div_1 := div.Args[1]
+		if div_1.Op != ssaop.OpConst64 {
+			break
+		}
+		c := ssa.AuxIntToInt64(div_1.AuxInt)
+		if v_1.Op != ssaop.OpConst64 {
+			break
+		}
+		k := ssa.AuxIntToInt64(v_1.AuxInt)
+		if !(div.Uses == 1 && udivRangeOK(c, k)) {
+			break
+		}
+		v.Reset(ssaop.OpLeq64U)
+		v0 := b.NewValue0(v.Pos, ssaop.OpConst64, t)
+		v0.AuxInt = ssa.Int64ToAuxInt(udivRange(c, k).hi)
+		v.AddArg2(x, v0)
+		return true
+	}
+	// match: (Leq64U (Const64 [k]) div:(Div64u <t> x (Const64 [c])))
+	// cond: div.Uses == 1 && udivRangeOK(c, k)
+	// result: (Leq64U (Const64 <t> [udivRange(c, k).lo]) x)
+	for {
+		if v_0.Op != ssaop.OpConst64 {
+			break
+		}
+		k := ssa.AuxIntToInt64(v_0.AuxInt)
+		div := v_1
+		if div.Op != ssaop.OpDiv64u {
+			break
+		}
+		t := div.Type
+		_ = div.Args[1]
+		x := div.Args[0]
+		div_1 := div.Args[1]
+		if div_1.Op != ssaop.OpConst64 {
+			break
+		}
+		c := ssa.AuxIntToInt64(div_1.AuxInt)
+		if !(div.Uses == 1 && udivRangeOK(c, k)) {
+			break
+		}
+		v.Reset(ssaop.OpLeq64U)
+		v0 := b.NewValue0(v.Pos, ssaop.OpConst64, t)
+		v0.AuxInt = ssa.Int64ToAuxInt(udivRange(c, k).lo)
+		v.AddArg2(v0, x)
+		return true
+	}
+	return false
+}
+func rewriteValue_OpLeq8(v *ssa.Value) bool {
+	v_1 := v.Args[1]
+	v_0 := v.Args[0]
+	b := v.Block
+	// match: (Leq8 div:(Div8 <t> x (Const8 [c])) (Const8 [k]))
+	// cond: div.Uses == 1 && sdivRangeOK(c, k)
+	// result: (Leq8 x (Const8 <t> [sdivRange(c, k).hi]))
+	for {
+		div := v_0
+		if div.Op != ssaop.OpDiv8 {
+			break
+		}
+		t := div.Type
+		_ = div.Args[1]
+		x := div.Args[0]
+		div_1 := div.Args[1]
+		if div_1.Op != ssaop.OpConst8 {
+			break
+		}
+		c := ssa.AuxIntToInt8(div_1.AuxInt)
+		if v_1.Op != ssaop.OpConst8 {
+			break
+		}
+		k := ssa.AuxIntToInt8(v_1.AuxInt)
+		if !(div.Uses == 1 && sdivRangeOK(c, k)) {
+			break
+		}
+		v.Reset(ssaop.OpLeq8)
+		v0 := b.NewValue0(v.Pos, ssaop.OpConst8, t)
+		v0.AuxInt = ssa.Int8ToAuxInt(sdivRange(c, k).hi)
+		v.AddArg2(x, v0)
+		return true
+	}
+	// match: (Leq8 (Const8 [k]) div:(Div8 <t> x (Const8 [c])))
+	// cond: div.Uses == 1 && sdivRangeOK(c, k)
+	// result: (Leq8 (Const8 <t> [sdivRange(c, k).lo]) x)
+	for {
+		if v_0.Op != ssaop.OpConst8 {
+			break
+		}
+		k := ssa.AuxIntToInt8(v_0.AuxInt)
+		div := v_1
+		if div.Op != ssaop.OpDiv8 {
+			break
+		}
+		t := div.Type
+		_ = div.Args[1]
+		x := div.Args[0]
+		div_1 := div.Args[1]
+		if div_1.Op != ssaop.OpConst8 {
+			break
+		}
+		c := ssa.AuxIntToInt8(div_1.AuxInt)
+		if !(div.Uses == 1 && sdivRangeOK(c, k)) {
+			break
+		}
+		v.Reset(ssaop.OpLeq8)
+		v0 := b.NewValue0(v.Pos, ssaop.OpConst8, t)
+		v0.AuxInt = ssa.Int8ToAuxInt(sdivRange(c, k).lo)
+		v.AddArg2(v0, x)
+		return true
+	}
+	return false
+}
+func rewriteValue_OpLeq8U(v *ssa.Value) bool {
+	v_1 := v.Args[1]
+	v_0 := v.Args[0]
+	b := v.Block
+	// match: (Leq8U div:(Div8u <t> x (Const8 [c])) (Const8 [k]))
+	// cond: div.Uses == 1 && udivRangeOK(c, k)
+	// result: (Leq8U x (Const8 <t> [udivRange(c, k).hi]))
+	for {
+		div := v_0
+		if div.Op != ssaop.OpDiv8u {
+			break
+		}
+		t := div.Type
+		_ = div.Args[1]
+		x := div.Args[0]
+		div_1 := div.Args[1]
+		if div_1.Op != ssaop.OpConst8 {
+			break
+		}
+		c := ssa.AuxIntToInt8(div_1.AuxInt)
+		if v_1.Op != ssaop.OpConst8 {
+			break
+		}
+		k := ssa.AuxIntToInt8(v_1.AuxInt)
+		if !(div.Uses == 1 && udivRangeOK(c, k)) {
+			break
+		}
+		v.Reset(ssaop.OpLeq8U)
+		v0 := b.NewValue0(v.Pos, ssaop.OpConst8, t)
+		v0.AuxInt = ssa.Int8ToAuxInt(udivRange(c, k).hi)
+		v.AddArg2(x, v0)
+		return true
+	}
+	// match: (Leq8U (Const8 [k]) div:(Div8u <t> x (Const8 [c])))
+	// cond: div.Uses == 1 && udivRangeOK(c, k)
+	// result: (Leq8U (Const8 <t> [udivRange(c, k).lo]) x)
+	for {
+		if v_0.Op != ssaop.OpConst8 {
+			break
+		}
+		k := ssa.AuxIntToInt8(v_0.AuxInt)
+		div := v_1
+		if div.Op != ssaop.OpDiv8u {
+			break
+		}
+		t := div.Type
+		_ = div.Args[1]
+		x := div.Args[0]
+		div_1 := div.Args[1]
+		if div_1.Op != ssaop.OpConst8 {
+			break
+		}
+		c := ssa.AuxIntToInt8(div_1.AuxInt)
+		if !(div.Uses == 1 && udivRangeOK(c, k)) {
+			break
+		}
+		v.Reset(ssaop.OpLeq8U)
+		v0 := b.NewValue0(v.Pos, ssaop.OpConst8, t)
+		v0.AuxInt = ssa.Int8ToAuxInt(udivRange(c, k).lo)
+		v.AddArg2(v0, x)
+		return true
+	}
+	return false
+}
+func rewriteValue_OpLess16(v *ssa.Value) bool {
+	v_1 := v.Args[1]
+	v_0 := v.Args[0]
+	b := v.Block
+	// match: (Less16 div:(Div16 <t> x (Const16 [c])) (Const16 [k]))
+	// cond: div.Uses == 1 && sdivRangeOK(c, k)
+	// result: (Less16 x (Const16 <t> [sdivRange(c, k).lo]))
+	for {
+		div := v_0
+		if div.Op != ssaop.OpDiv16 {
+			break
+		}
+		t := div.Type
+		_ = div.Args[1]
+		x := div.Args[0]
+		div_1 := div.Args[1]
+		if div_1.Op != ssaop.OpConst16 {
+			break
+		}
+		c := ssa.AuxIntToInt16(div_1.AuxInt)
+		if v_1.Op != ssaop.OpConst16 {
+			break
+		}
+		k := ssa.AuxIntToInt16(v_1.AuxInt)
+		if !(div.Uses == 1 && sdivRangeOK(c, k)) {
+			break
+		}
+		v.Reset(ssaop.OpLess16)
+		v0 := b.NewValue0(v.Pos, ssaop.OpConst16, t)
+		v0.AuxInt = ssa.Int16ToAuxInt(sdivRange(c, k).lo)
+		v.AddArg2(x, v0)
+		return true
+	}
+	// match: (Less16 (Const16 [k]) div:(Div16 <t> x (Const16 [c])))
+	// cond: div.Uses == 1 && sdivRangeOK(c, k)
+	// result: (Less16 (Const16 <t> [sdivRange(c, k).hi]) x)
+	for {
+		if v_0.Op != ssaop.OpConst16 {
+			break
+		}
+		k := ssa.AuxIntToInt16(v_0.AuxInt)
+		div := v_1
+		if div.Op != ssaop.OpDiv16 {
+			break
+		}
+		t := div.Type
+		_ = div.Args[1]
+		x := div.Args[0]
+		div_1 := div.Args[1]
+		if div_1.Op != ssaop.OpConst16 {
+			break
+		}
+		c := ssa.AuxIntToInt16(div_1.AuxInt)
+		if !(div.Uses == 1 && sdivRangeOK(c, k)) {
+			break
+		}
+		v.Reset(ssaop.OpLess16)
+		v0 := b.NewValue0(v.Pos, ssaop.OpConst16, t)
+		v0.AuxInt = ssa.Int16ToAuxInt(sdivRange(c, k).hi)
+		v.AddArg2(v0, x)
+		return true
+	}
+	return false
+}
+func rewriteValue_OpLess16U(v *ssa.Value) bool {
+	v_1 := v.Args[1]
+	v_0 := v.Args[0]
+	b := v.Block
+	// match: (Less16U div:(Div16u <t> x (Const16 [c])) (Const16 [k]))
+	// cond: div.Uses == 1 && udivRangeOK(c, k)
+	// result: (Less16U x (Const16 <t> [udivRange(c, k).lo]))
+	for {
+		div := v_0
+		if div.Op != ssaop.OpDiv16u {
+			break
+		}
+		t := div.Type
+		_ = div.Args[1]
+		x := div.Args[0]
+		div_1 := div.Args[1]
+		if div_1.Op != ssaop.OpConst16 {
+			break
+		}
+		c := ssa.AuxIntToInt16(div_1.AuxInt)
+		if v_1.Op != ssaop.OpConst16 {
+			break
+		}
+		k := ssa.AuxIntToInt16(v_1.AuxInt)
+		if !(div.Uses == 1 && udivRangeOK(c, k)) {
+			break
+		}
+		v.Reset(ssaop.OpLess16U)
+		v0 := b.NewValue0(v.Pos, ssaop.OpConst16, t)
+		v0.AuxInt = ssa.Int16ToAuxInt(udivRange(c, k).lo)
+		v.AddArg2(x, v0)
+		return true
+	}
+	// match: (Less16U (Const16 [k]) div:(Div16u <t> x (Const16 [c])))
+	// cond: div.Uses == 1 && udivRangeOK(c, k)
+	// result: (Less16U (Const16 <t> [udivRange(c, k).hi]) x)
+	for {
+		if v_0.Op != ssaop.OpConst16 {
+			break
+		}
+		k := ssa.AuxIntToInt16(v_0.AuxInt)
+		div := v_1
+		if div.Op != ssaop.OpDiv16u {
+			break
+		}
+		t := div.Type
+		_ = div.Args[1]
+		x := div.Args[0]
+		div_1 := div.Args[1]
+		if div_1.Op != ssaop.OpConst16 {
+			break
+		}
+		c := ssa.AuxIntToInt16(div_1.AuxInt)
+		if !(div.Uses == 1 && udivRangeOK(c, k)) {
+			break
+		}
+		v.Reset(ssaop.OpLess16U)
+		v0 := b.NewValue0(v.Pos, ssaop.OpConst16, t)
+		v0.AuxInt = ssa.Int16ToAuxInt(udivRange(c, k).hi)
+		v.AddArg2(v0, x)
+		return true
+	}
+	return false
+}
+func rewriteValue_OpLess32(v *ssa.Value) bool {
+	v_1 := v.Args[1]
+	v_0 := v.Args[0]
+	b := v.Block
+	// match: (Less32 div:(Div32 <t> x (Const32 [c])) (Const32 [k]))
+	// cond: div.Uses == 1 && sdivRangeOK(c, k)
+	// result: (Less32 x (Const32 <t> [sdivRange(c, k).lo]))
+	for {
+		div := v_0
+		if div.Op != ssaop.OpDiv32 {
+			break
+		}
+		t := div.Type
+		_ = div.Args[1]
+		x := div.Args[0]
+		div_1 := div.Args[1]
+		if div_1.Op != ssaop.OpConst32 {
+			break
+		}
+		c := ssa.AuxIntToInt32(div_1.AuxInt)
+		if v_1.Op != ssaop.OpConst32 {
+			break
+		}
+		k := ssa.AuxIntToInt32(v_1.AuxInt)
+		if !(div.Uses == 1 && sdivRangeOK(c, k)) {
+			break
+		}
+		v.Reset(ssaop.OpLess32)
+		v0 := b.NewValue0(v.Pos, ssaop.OpConst32, t)
+		v0.AuxInt = ssa.Int32ToAuxInt(sdivRange(c, k).lo)
+		v.AddArg2(x, v0)
+		return true
+	}
+	// match: (Less32 (Const32 [k]) div:(Div32 <t> x (Const32 [c])))
+	// cond: div.Uses == 1 && sdivRangeOK(c, k)
+	// result: (Less32 (Const32 <t> [sdivRange(c, k).hi]) x)
+	for {
+		if v_0.Op != ssaop.OpConst32 {
+			break
+		}
+		k := ssa.AuxIntToInt32(v_0.AuxInt)
+		div := v_1
+		if div.Op != ssaop.OpDiv32 {
+			break
+		}
+		t := div.Type
+		_ = div.Args[1]
+		x := div.Args[0]
+		div_1 := div.Args[1]
+		if div_1.Op != ssaop.OpConst32 {
+			break
+		}
+		c := ssa.AuxIntToInt32(div_1.AuxInt)
+		if !(div.Uses == 1 && sdivRangeOK(c, k)) {
+			break
+		}
+		v.Reset(ssaop.OpLess32)
+		v0 := b.NewValue0(v.Pos, ssaop.OpConst32, t)
+		v0.AuxInt = ssa.Int32ToAuxInt(sdivRange(c, k).hi)
+		v.AddArg2(v0, x)
+		return true
+	}
+	return false
+}
+func rewriteValue_OpLess32U(v *ssa.Value) bool {
+	v_1 := v.Args[1]
+	v_0 := v.Args[0]
+	b := v.Block
+	// match: (Less32U div:(Div32u <t> x (Const32 [c])) (Const32 [k]))
+	// cond: div.Uses == 1 && udivRangeOK(c, k)
+	// result: (Less32U x (Const32 <t> [udivRange(c, k).lo]))
+	for {
+		div := v_0
+		if div.Op != ssaop.OpDiv32u {
+			break
+		}
+		t := div.Type
+		_ = div.Args[1]
+		x := div.Args[0]
+		div_1 := div.Args[1]
+		if div_1.Op != ssaop.OpConst32 {
+			break
+		}
+		c := ssa.AuxIntToInt32(div_1.AuxInt)
+		if v_1.Op != ssaop.OpConst32 {
+			break
+		}
+		k := ssa.AuxIntToInt32(v_1.AuxInt)
+		if !(div.Uses == 1 && udivRangeOK(c, k)) {
+			break
+		}
+		v.Reset(ssaop.OpLess32U)
+		v0 := b.NewValue0(v.Pos, ssaop.OpConst32, t)
+		v0.AuxInt = ssa.Int32ToAuxInt(udivRange(c, k).lo)
+		v.AddArg2(x, v0)
+		return true
+	}
+	// match: (Less32U (Const32 [k]) div:(Div32u <t> x (Const32 [c])))
+	// cond: div.Uses == 1 && udivRangeOK(c, k)
+	// result: (Less32U (Const32 <t> [udivRange(c, k).hi]) x)
+	for {
+		if v_0.Op != ssaop.OpConst32 {
+			break
+		}
+		k := ssa.AuxIntToInt32(v_0.AuxInt)
+		div := v_1
+		if div.Op != ssaop.OpDiv32u {
+			break
+		}
+		t := div.Type
+		_ = div.Args[1]
+		x := div.Args[0]
+		div_1 := div.Args[1]
+		if div_1.Op != ssaop.OpConst32 {
+			break
+		}
+		c := ssa.AuxIntToInt32(div_1.AuxInt)
+		if !(div.Uses == 1 && udivRangeOK(c, k)) {
+			break
+		}
+		v.Reset(ssaop.OpLess32U)
+		v0 := b.NewValue0(v.Pos, ssaop.OpConst32, t)
+		v0.AuxInt = ssa.Int32ToAuxInt(udivRange(c, k).hi)
+		v.AddArg2(v0, x)
+		return true
+	}
+	return false
+}
+func rewriteValue_OpLess64(v *ssa.Value) bool {
+	v_1 := v.Args[1]
+	v_0 := v.Args[0]
+	b := v.Block
+	// match: (Less64 div:(Div64 <t> x (Const64 [c])) (Const64 [k]))
+	// cond: div.Uses == 1 && sdivRangeOK(c, k)
+	// result: (Less64 x (Const64 <t> [sdivRange(c, k).lo]))
+	for {
+		div := v_0
+		if div.Op != ssaop.OpDiv64 {
+			break
+		}
+		t := div.Type
+		_ = div.Args[1]
+		x := div.Args[0]
+		div_1 := div.Args[1]
+		if div_1.Op != ssaop.OpConst64 {
+			break
+		}
+		c := ssa.AuxIntToInt64(div_1.AuxInt)
+		if v_1.Op != ssaop.OpConst64 {
+			break
+		}
+		k := ssa.AuxIntToInt64(v_1.AuxInt)
+		if !(div.Uses == 1 && sdivRangeOK(c, k)) {
+			break
+		}
+		v.Reset(ssaop.OpLess64)
+		v0 := b.NewValue0(v.Pos, ssaop.OpConst64, t)
+		v0.AuxInt = ssa.Int64ToAuxInt(sdivRange(c, k).lo)
+		v.AddArg2(x, v0)
+		return true
+	}
+	// match: (Less64 (Const64 [k]) div:(Div64 <t> x (Const64 [c])))
+	// cond: div.Uses == 1 && sdivRangeOK(c, k)
+	// result: (Less64 (Const64 <t> [sdivRange(c, k).hi]) x)
+	for {
+		if v_0.Op != ssaop.OpConst64 {
+			break
+		}
+		k := ssa.AuxIntToInt64(v_0.AuxInt)
+		div := v_1
+		if div.Op != ssaop.OpDiv64 {
+			break
+		}
+		t := div.Type
+		_ = div.Args[1]
+		x := div.Args[0]
+		div_1 := div.Args[1]
+		if div_1.Op != ssaop.OpConst64 {
+			break
+		}
+		c := ssa.AuxIntToInt64(div_1.AuxInt)
+		if !(div.Uses == 1 && sdivRangeOK(c, k)) {
+			break
+		}
+		v.Reset(ssaop.OpLess64)
+		v0 := b.NewValue0(v.Pos, ssaop.OpConst64, t)
+		v0.AuxInt = ssa.Int64ToAuxInt(sdivRange(c, k).hi)
+		v.AddArg2(v0, x)
+		return true
+	}
+	return false
+}
+func rewriteValue_OpLess64U(v *ssa.Value) bool {
+	v_1 := v.Args[1]
+	v_0 := v.Args[0]
+	b := v.Block
+	// match: (Less64U div:(Div64u <t> x (Const64 [c])) (Const64 [k]))
+	// cond: div.Uses == 1 && udivRangeOK(c, k)
+	// result: (Less64U x (Const64 <t> [udivRange(c, k).lo]))
+	for {
+		div := v_0
+		if div.Op != ssaop.OpDiv64u {
+			break
+		}
+		t := div.Type
+		_ = div.Args[1]
+		x := div.Args[0]
+		div_1 := div.Args[1]
+		if div_1.Op != ssaop.OpConst64 {
+			break
+		}
+		c := ssa.AuxIntToInt64(div_1.AuxInt)
+		if v_1.Op != ssaop.OpConst64 {
+			break
+		}
+		k := ssa.AuxIntToInt64(v_1.AuxInt)
+		if !(div.Uses == 1 && udivRangeOK(c, k)) {
+			break
+		}
+		v.Reset(ssaop.OpLess64U)
+		v0 := b.NewValue0(v.Pos, ssaop.OpConst64, t)
+		v0.AuxInt = ssa.Int64ToAuxInt(udivRange(c, k).lo)
+		v.AddArg2(x, v0)
+		return true
+	}
+	// match: (Less64U (Const64 [k]) div:(Div64u <t> x (Const64 [c])))
+	// cond: div.Uses == 1 && udivRangeOK(c, k)
+	// result: (Less64U (Const64 <t> [udivRange(c, k).hi]) x)
+	for {
+		if v_0.Op != ssaop.OpConst64 {
+			break
+		}
+		k := ssa.AuxIntToInt64(v_0.AuxInt)
+		div := v_1
+		if div.Op != ssaop.OpDiv64u {
+			break
+		}
+		t := div.Type
+		_ = div.Args[1]
+		x := div.Args[0]
+		div_1 := div.Args[1]
+		if div_1.Op != ssaop.OpConst64 {
+			break
+		}
+		c := ssa.AuxIntToInt64(div_1.AuxInt)
+		if !(div.Uses == 1 && udivRangeOK(c, k)) {
+			break
+		}
+		v.Reset(ssaop.OpLess64U)
+		v0 := b.NewValue0(v.Pos, ssaop.OpConst64, t)
+		v0.AuxInt = ssa.Int64ToAuxInt(udivRange(c, k).hi)
+		v.AddArg2(v0, x)
+		return true
+	}
+	return false
+}
+func rewriteValue_OpLess8(v *ssa.Value) bool {
+	v_1 := v.Args[1]
+	v_0 := v.Args[0]
+	b := v.Block
+	// match: (Less8 div:(Div8 <t> x (Const8 [c])) (Const8 [k]))
+	// cond: div.Uses == 1 && sdivRangeOK(c, k)
+	// result: (Less8 x (Const8 <t> [sdivRange(c, k).lo]))
+	for {
+		div := v_0
+		if div.Op != ssaop.OpDiv8 {
+			break
+		}
+		t := div.Type
+		_ = div.Args[1]
+		x := div.Args[0]
+		div_1 := div.Args[1]
+		if div_1.Op != ssaop.OpConst8 {
+			break
+		}
+		c := ssa.AuxIntToInt8(div_1.AuxInt)
+		if v_1.Op != ssaop.OpConst8 {
+			break
+		}
+		k := ssa.AuxIntToInt8(v_1.AuxInt)
+		if !(div.Uses == 1 && sdivRangeOK(c, k)) {
+			break
+		}
+		v.Reset(ssaop.OpLess8)
+		v0 := b.NewValue0(v.Pos, ssaop.OpConst8, t)
+		v0.AuxInt = ssa.Int8ToAuxInt(sdivRange(c, k).lo)
+		v.AddArg2(x, v0)
+		return true
+	}
+	// match: (Less8 (Const8 [k]) div:(Div8 <t> x (Const8 [c])))
+	// cond: div.Uses == 1 && sdivRangeOK(c, k)
+	// result: (Less8 (Const8 <t> [sdivRange(c, k).hi]) x)
+	for {
+		if v_0.Op != ssaop.OpConst8 {
+			break
+		}
+		k := ssa.AuxIntToInt8(v_0.AuxInt)
+		div := v_1
+		if div.Op != ssaop.OpDiv8 {
+			break
+		}
+		t := div.Type
+		_ = div.Args[1]
+		x := div.Args[0]
+		div_1 := div.Args[1]
+		if div_1.Op != ssaop.OpConst8 {
+			break
+		}
+		c := ssa.AuxIntToInt8(div_1.AuxInt)
+		if !(div.Uses == 1 && sdivRangeOK(c, k)) {
+			break
+		}
+		v.Reset(ssaop.OpLess8)
+		v0 := b.NewValue0(v.Pos, ssaop.OpConst8, t)
+		v0.AuxInt = ssa.Int8ToAuxInt(sdivRange(c, k).hi)
+		v.AddArg2(v0, x)
+		return true
+	}
+	return false
+}
+func rewriteValue_OpLess8U(v *ssa.Value) bool {
+	v_1 := v.Args[1]
+	v_0 := v.Args[0]
+	b := v.Block
+	// match: (Less8U div:(Div8u <t> x (Const8 [c])) (Const8 [k]))
+	// cond: div.Uses == 1 && udivRangeOK(c, k)
+	// result: (Less8U x (Const8 <t> [udivRange(c, k).lo]))
+	for {
+		div := v_0
+		if div.Op != ssaop.OpDiv8u {
+			break
+		}
+		t := div.Type
+		_ = div.Args[1]
+		x := div.Args[0]
+		div_1 := div.Args[1]
+		if div_1.Op != ssaop.OpConst8 {
+			break
+		}
+		c := ssa.AuxIntToInt8(div_1.AuxInt)
+		if v_1.Op != ssaop.OpConst8 {
+			break
+		}
+		k := ssa.AuxIntToInt8(v_1.AuxInt)
+		if !(div.Uses == 1 && udivRangeOK(c, k)) {
+			break
+		}
+		v.Reset(ssaop.OpLess8U)
+		v0 := b.NewValue0(v.Pos, ssaop.OpConst8, t)
+		v0.AuxInt = ssa.Int8ToAuxInt(udivRange(c, k).lo)
+		v.AddArg2(x, v0)
+		return true
+	}
+	// match: (Less8U (Const8 [k]) div:(Div8u <t> x (Const8 [c])))
+	// cond: div.Uses == 1 && udivRangeOK(c, k)
+	// result: (Less8U (Const8 <t> [udivRange(c, k).hi]) x)
+	for {
+		if v_0.Op != ssaop.OpConst8 {
+			break
+		}
+		k := ssa.AuxIntToInt8(v_0.AuxInt)
+		div := v_1
+		if div.Op != ssaop.OpDiv8u {
+			break
+		}
+		t := div.Type
+		_ = div.Args[1]
+		x := div.Args[0]
+		div_1 := div.Args[1]
+		if div_1.Op != ssaop.OpConst8 {
+			break
+		}
+		c := ssa.AuxIntToInt8(div_1.AuxInt)
+		if !(div.Uses == 1 && udivRangeOK(c, k)) {
+			break
+		}
+		v.Reset(ssaop.OpLess8U)
+		v0 := b.NewValue0(v.Pos, ssaop.OpConst8, t)
+		v0.AuxInt = ssa.Int8ToAuxInt(udivRange(c, k).hi)
+		v.AddArg2(v0, x)
+		return true
+	}
 	return false
 }
 func rewriteValue_OpNeq16(v *ssa.Value) bool {
@@ -961,6 +2305,78 @@ func rewriteValue_OpNeq16(v *ssa.Value) bool {
 				v.AddArg2(v0, v1)
 				return true
 			}
+		}
+		break
+	}
+	// match: (Neq16 div:(Div16u <t> x (Const16 [c])) (Const16 [k]))
+	// cond: div.Uses == 1 && udivRangeOK(c, k)
+	// result: (Less16U (Const16 <t> [udivRange(c, k).size]) (Sub16 <t> x (Const16 <t> [udivRange(c, k).lo])))
+	for {
+		for _i0 := 0; _i0 <= 1; _i0, v_0, v_1 = _i0+1, v_1, v_0 {
+			div := v_0
+			if div.Op != ssaop.OpDiv16u {
+				continue
+			}
+			t := div.Type
+			_ = div.Args[1]
+			x := div.Args[0]
+			div_1 := div.Args[1]
+			if div_1.Op != ssaop.OpConst16 {
+				continue
+			}
+			c := ssa.AuxIntToInt16(div_1.AuxInt)
+			if v_1.Op != ssaop.OpConst16 {
+				continue
+			}
+			k := ssa.AuxIntToInt16(v_1.AuxInt)
+			if !(div.Uses == 1 && udivRangeOK(c, k)) {
+				continue
+			}
+			v.Reset(ssaop.OpLess16U)
+			v0 := b.NewValue0(v.Pos, ssaop.OpConst16, t)
+			v0.AuxInt = ssa.Int16ToAuxInt(udivRange(c, k).size)
+			v1 := b.NewValue0(v.Pos, ssaop.OpSub16, t)
+			v2 := b.NewValue0(v.Pos, ssaop.OpConst16, t)
+			v2.AuxInt = ssa.Int16ToAuxInt(udivRange(c, k).lo)
+			v1.AddArg2(x, v2)
+			v.AddArg2(v0, v1)
+			return true
+		}
+		break
+	}
+	// match: (Neq16 div:(Div16 <t> x (Const16 [c])) (Const16 [k]))
+	// cond: div.Uses == 1 && sdivRangeOK(c, k)
+	// result: (Less16U (Const16 <t> [sdivRange(c, k).size]) (Sub16 <t> x (Const16 <t> [sdivRange(c, k).lo])))
+	for {
+		for _i0 := 0; _i0 <= 1; _i0, v_0, v_1 = _i0+1, v_1, v_0 {
+			div := v_0
+			if div.Op != ssaop.OpDiv16 {
+				continue
+			}
+			t := div.Type
+			_ = div.Args[1]
+			x := div.Args[0]
+			div_1 := div.Args[1]
+			if div_1.Op != ssaop.OpConst16 {
+				continue
+			}
+			c := ssa.AuxIntToInt16(div_1.AuxInt)
+			if v_1.Op != ssaop.OpConst16 {
+				continue
+			}
+			k := ssa.AuxIntToInt16(v_1.AuxInt)
+			if !(div.Uses == 1 && sdivRangeOK(c, k)) {
+				continue
+			}
+			v.Reset(ssaop.OpLess16U)
+			v0 := b.NewValue0(v.Pos, ssaop.OpConst16, t)
+			v0.AuxInt = ssa.Int16ToAuxInt(sdivRange(c, k).size)
+			v1 := b.NewValue0(v.Pos, ssaop.OpSub16, t)
+			v2 := b.NewValue0(v.Pos, ssaop.OpConst16, t)
+			v2.AuxInt = ssa.Int16ToAuxInt(sdivRange(c, k).lo)
+			v1.AddArg2(x, v2)
+			v.AddArg2(v0, v1)
+			return true
 		}
 		break
 	}
@@ -1152,6 +2568,78 @@ func rewriteValue_OpNeq32(v *ssa.Value) bool {
 		}
 		break
 	}
+	// match: (Neq32 div:(Div32u <t> x (Const32 [c])) (Const32 [k]))
+	// cond: div.Uses == 1 && udivRangeOK(c, k)
+	// result: (Less32U (Const32 <t> [udivRange(c, k).size]) (Sub32 <t> x (Const32 <t> [udivRange(c, k).lo])))
+	for {
+		for _i0 := 0; _i0 <= 1; _i0, v_0, v_1 = _i0+1, v_1, v_0 {
+			div := v_0
+			if div.Op != ssaop.OpDiv32u {
+				continue
+			}
+			t := div.Type
+			_ = div.Args[1]
+			x := div.Args[0]
+			div_1 := div.Args[1]
+			if div_1.Op != ssaop.OpConst32 {
+				continue
+			}
+			c := ssa.AuxIntToInt32(div_1.AuxInt)
+			if v_1.Op != ssaop.OpConst32 {
+				continue
+			}
+			k := ssa.AuxIntToInt32(v_1.AuxInt)
+			if !(div.Uses == 1 && udivRangeOK(c, k)) {
+				continue
+			}
+			v.Reset(ssaop.OpLess32U)
+			v0 := b.NewValue0(v.Pos, ssaop.OpConst32, t)
+			v0.AuxInt = ssa.Int32ToAuxInt(udivRange(c, k).size)
+			v1 := b.NewValue0(v.Pos, ssaop.OpSub32, t)
+			v2 := b.NewValue0(v.Pos, ssaop.OpConst32, t)
+			v2.AuxInt = ssa.Int32ToAuxInt(udivRange(c, k).lo)
+			v1.AddArg2(x, v2)
+			v.AddArg2(v0, v1)
+			return true
+		}
+		break
+	}
+	// match: (Neq32 div:(Div32 <t> x (Const32 [c])) (Const32 [k]))
+	// cond: div.Uses == 1 && sdivRangeOK(c, k)
+	// result: (Less32U (Const32 <t> [sdivRange(c, k).size]) (Sub32 <t> x (Const32 <t> [sdivRange(c, k).lo])))
+	for {
+		for _i0 := 0; _i0 <= 1; _i0, v_0, v_1 = _i0+1, v_1, v_0 {
+			div := v_0
+			if div.Op != ssaop.OpDiv32 {
+				continue
+			}
+			t := div.Type
+			_ = div.Args[1]
+			x := div.Args[0]
+			div_1 := div.Args[1]
+			if div_1.Op != ssaop.OpConst32 {
+				continue
+			}
+			c := ssa.AuxIntToInt32(div_1.AuxInt)
+			if v_1.Op != ssaop.OpConst32 {
+				continue
+			}
+			k := ssa.AuxIntToInt32(v_1.AuxInt)
+			if !(div.Uses == 1 && sdivRangeOK(c, k)) {
+				continue
+			}
+			v.Reset(ssaop.OpLess32U)
+			v0 := b.NewValue0(v.Pos, ssaop.OpConst32, t)
+			v0.AuxInt = ssa.Int32ToAuxInt(sdivRange(c, k).size)
+			v1 := b.NewValue0(v.Pos, ssaop.OpSub32, t)
+			v2 := b.NewValue0(v.Pos, ssaop.OpConst32, t)
+			v2.AuxInt = ssa.Int32ToAuxInt(sdivRange(c, k).lo)
+			v1.AddArg2(x, v2)
+			v.AddArg2(v0, v1)
+			return true
+		}
+		break
+	}
 	return false
 }
 func rewriteValue_OpNeq64(v *ssa.Value) bool {
@@ -1340,6 +2828,78 @@ func rewriteValue_OpNeq64(v *ssa.Value) bool {
 		}
 		break
 	}
+	// match: (Neq64 div:(Div64u <t> x (Const64 [c])) (Const64 [k]))
+	// cond: div.Uses == 1 && udivRangeOK(c, k)
+	// result: (Less64U (Const64 <t> [udivRange(c, k).size]) (Sub64 <t> x (Const64 <t> [udivRange(c, k).lo])))
+	for {
+		for _i0 := 0; _i0 <= 1; _i0, v_0, v_1 = _i0+1, v_1, v_0 {
+			div := v_0
+			if div.Op != ssaop.OpDiv64u {
+				continue
+			}
+			t := div.Type
+			_ = div.Args[1]
+			x := div.Args[0]
+			div_1 := div.Args[1]
+			if div_1.Op != ssaop.OpConst64 {
+				continue
+			}
+			c := ssa.AuxIntToInt64(div_1.AuxInt)
+			if v_1.Op != ssaop.OpConst64 {
+				continue
+			}
+			k := ssa.AuxIntToInt64(v_1.AuxInt)
+			if !(div.Uses == 1 && udivRangeOK(c, k)) {
+				continue
+			}
+			v.Reset(ssaop.OpLess64U)
+			v0 := b.NewValue0(v.Pos, ssaop.OpConst64, t)
+			v0.AuxInt = ssa.Int64ToAuxInt(udivRange(c, k).size)
+			v1 := b.NewValue0(v.Pos, ssaop.OpSub64, t)
+			v2 := b.NewValue0(v.Pos, ssaop.OpConst64, t)
+			v2.AuxInt = ssa.Int64ToAuxInt(udivRange(c, k).lo)
+			v1.AddArg2(x, v2)
+			v.AddArg2(v0, v1)
+			return true
+		}
+		break
+	}
+	// match: (Neq64 div:(Div64 <t> x (Const64 [c])) (Const64 [k]))
+	// cond: div.Uses == 1 && sdivRangeOK(c, k)
+	// result: (Less64U (Const64 <t> [sdivRange(c, k).size]) (Sub64 <t> x (Const64 <t> [sdivRange(c, k).lo])))
+	for {
+		for _i0 := 0; _i0 <= 1; _i0, v_0, v_1 = _i0+1, v_1, v_0 {
+			div := v_0
+			if div.Op != ssaop.OpDiv64 {
+				continue
+			}
+			t := div.Type
+			_ = div.Args[1]
+			x := div.Args[0]
+			div_1 := div.Args[1]
+			if div_1.Op != ssaop.OpConst64 {
+				continue
+			}
+			c := ssa.AuxIntToInt64(div_1.AuxInt)
+			if v_1.Op != ssaop.OpConst64 {
+				continue
+			}
+			k := ssa.AuxIntToInt64(v_1.AuxInt)
+			if !(div.Uses == 1 && sdivRangeOK(c, k)) {
+				continue
+			}
+			v.Reset(ssaop.OpLess64U)
+			v0 := b.NewValue0(v.Pos, ssaop.OpConst64, t)
+			v0.AuxInt = ssa.Int64ToAuxInt(sdivRange(c, k).size)
+			v1 := b.NewValue0(v.Pos, ssaop.OpSub64, t)
+			v2 := b.NewValue0(v.Pos, ssaop.OpConst64, t)
+			v2.AuxInt = ssa.Int64ToAuxInt(sdivRange(c, k).lo)
+			v1.AddArg2(x, v2)
+			v.AddArg2(v0, v1)
+			return true
+		}
+		break
+	}
 	return false
 }
 func rewriteValue_OpNeq8(v *ssa.Value) bool {
@@ -1525,6 +3085,78 @@ func rewriteValue_OpNeq8(v *ssa.Value) bool {
 				v.AddArg2(v0, v1)
 				return true
 			}
+		}
+		break
+	}
+	// match: (Neq8 div:(Div8u <t> x (Const8 [c])) (Const8 [k]))
+	// cond: div.Uses == 1 && udivRangeOK(c, k)
+	// result: (Less8U (Const8 <t> [udivRange(c, k).size]) (Sub8 <t> x (Const8 <t> [udivRange(c, k).lo])))
+	for {
+		for _i0 := 0; _i0 <= 1; _i0, v_0, v_1 = _i0+1, v_1, v_0 {
+			div := v_0
+			if div.Op != ssaop.OpDiv8u {
+				continue
+			}
+			t := div.Type
+			_ = div.Args[1]
+			x := div.Args[0]
+			div_1 := div.Args[1]
+			if div_1.Op != ssaop.OpConst8 {
+				continue
+			}
+			c := ssa.AuxIntToInt8(div_1.AuxInt)
+			if v_1.Op != ssaop.OpConst8 {
+				continue
+			}
+			k := ssa.AuxIntToInt8(v_1.AuxInt)
+			if !(div.Uses == 1 && udivRangeOK(c, k)) {
+				continue
+			}
+			v.Reset(ssaop.OpLess8U)
+			v0 := b.NewValue0(v.Pos, ssaop.OpConst8, t)
+			v0.AuxInt = ssa.Int8ToAuxInt(udivRange(c, k).size)
+			v1 := b.NewValue0(v.Pos, ssaop.OpSub8, t)
+			v2 := b.NewValue0(v.Pos, ssaop.OpConst8, t)
+			v2.AuxInt = ssa.Int8ToAuxInt(udivRange(c, k).lo)
+			v1.AddArg2(x, v2)
+			v.AddArg2(v0, v1)
+			return true
+		}
+		break
+	}
+	// match: (Neq8 div:(Div8 <t> x (Const8 [c])) (Const8 [k]))
+	// cond: div.Uses == 1 && sdivRangeOK(c, k)
+	// result: (Less8U (Const8 <t> [sdivRange(c, k).size]) (Sub8 <t> x (Const8 <t> [sdivRange(c, k).lo])))
+	for {
+		for _i0 := 0; _i0 <= 1; _i0, v_0, v_1 = _i0+1, v_1, v_0 {
+			div := v_0
+			if div.Op != ssaop.OpDiv8 {
+				continue
+			}
+			t := div.Type
+			_ = div.Args[1]
+			x := div.Args[0]
+			div_1 := div.Args[1]
+			if div_1.Op != ssaop.OpConst8 {
+				continue
+			}
+			c := ssa.AuxIntToInt8(div_1.AuxInt)
+			if v_1.Op != ssaop.OpConst8 {
+				continue
+			}
+			k := ssa.AuxIntToInt8(v_1.AuxInt)
+			if !(div.Uses == 1 && sdivRangeOK(c, k)) {
+				continue
+			}
+			v.Reset(ssaop.OpLess8U)
+			v0 := b.NewValue0(v.Pos, ssaop.OpConst8, t)
+			v0.AuxInt = ssa.Int8ToAuxInt(sdivRange(c, k).size)
+			v1 := b.NewValue0(v.Pos, ssaop.OpSub8, t)
+			v2 := b.NewValue0(v.Pos, ssaop.OpConst8, t)
+			v2.AuxInt = ssa.Int8ToAuxInt(sdivRange(c, k).lo)
+			v1.AddArg2(x, v2)
+			v.AddArg2(v0, v1)
+			return true
 		}
 		break
 	}

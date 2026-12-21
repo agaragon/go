@@ -4,7 +4,11 @@
 
 package divisible
 
-import "cmd/compile/internal/ssa"
+import (
+	"unsafe"
+
+	"cmd/compile/internal/ssa"
+)
 
 func sdivisible16(c int16) ssa.SdivisibleData { return ssa.Sdivisible(16, int64(c)) }
 
@@ -29,3 +33,29 @@ func udivisible8(c int8) ssa.UdivisibleData { return ssa.Udivisible(8, int64(c))
 func udivisibleOK32(c int32) bool { return ssa.UdivisibleOK(32, int64(c)) }
 
 func udivisibleOK64(c int64) bool { return ssa.UdivisibleOK(64, c) }
+
+// A divRange is the interval of the values x, lo <= x <= hi, for which x/c == k.
+// size is hi-lo, as an unsigned value.
+type divRange[T int8 | int16 | int32 | int64] struct {
+	lo, hi, size T
+}
+
+func udivRangeOK[T int8 | int16 | int32 | int64](c, k T) bool {
+	_, _, ok := ssa.UdivRange(uint(8*unsafe.Sizeof(c)), int64(c), int64(k))
+	return ok
+}
+
+func udivRange[T int8 | int16 | int32 | int64](c, k T) divRange[T] {
+	lo, hi, _ := ssa.UdivRange(uint(8*unsafe.Sizeof(c)), int64(c), int64(k))
+	return divRange[T]{T(lo), T(hi), T(hi - lo)}
+}
+
+func sdivRangeOK[T int8 | int16 | int32 | int64](c, k T) bool {
+	_, _, ok := ssa.SdivRange(uint(8*unsafe.Sizeof(c)), int64(c), int64(k))
+	return ok
+}
+
+func sdivRange[T int8 | int16 | int32 | int64](c, k T) divRange[T] {
+	lo, hi, _ := ssa.SdivRange(uint(8*unsafe.Sizeof(c)), int64(c), int64(k))
+	return divRange[T]{T(lo), T(hi), T(uint64(hi) - uint64(lo))}
+}
