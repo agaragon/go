@@ -722,6 +722,7 @@ func runTest(ctx context.Context, cmd *base.Command, args []string) {
 	work.FindExecCmd() // initialize cached result
 
 	work.BuildInit(moduleLoader)
+	work.CheckBuildTags()
 	work.VetFlags = testVet.flags
 	work.VetExplicit = testVet.explicit
 	work.VetTool = base.Tool("vet")
