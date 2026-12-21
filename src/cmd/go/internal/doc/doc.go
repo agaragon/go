@@ -150,6 +150,8 @@ Flags:
 	-u
 		Show documentation for unexported as well as exported
 		symbols, methods, and fields.
+		An unexported symbol, method, or field requested by name is
+		shown even without -u if nothing exported matches.
 `,
 }
 
@@ -174,6 +176,10 @@ var (
 	showSrc    bool   // -src flag
 	short      bool   // -short flag
 	serveHTTP  bool   // -http flag
+
+	// hideMembers makes typeDoc ignore unexported.
+	// It is set while looking up an unexported symbol without -u.
+	hideMembers bool
 )
 
 // usage is a replacement usage function for the flags package.
@@ -244,11 +250,27 @@ func do(ctx context.Context, writer io.Writer, flagSet *flag.FlagSet, args []str
 	}
 	var paths []string
 	var symbol, method string
+	// Lookups that failed, to be repeated for unexported symbols.
+	type lookup struct {
+		pkg            *Package
+		symbol, method string
+	}
+	var failed []lookup
 	// Loop until something is printed.
 	dirs.Reset()
 	for i := 0; ; i++ {
 		buildPackage, userPath, sym, more := parseArgs(ctx, flagSet, flagSet.Args())
 		if i > 0 && !more { // Ignore the "more" bit on the first iteration.
+			// No exported symbol matches. If the user asked for an unexported
+			// one by name, show it even if the -u flag is not set.
+			// The pkgsite server behind -http does not show unexported symbols.
+			if !unexported && !serveHTTP {
+				for _, l := range failed {
+					if l.pkg.unexportedDoc(l.symbol, l.method) {
+						return nil
+					}
+				}
+			}
 			return failMessage(paths, symbol, method)
 		}
 		if buildPackage == nil {
@@ -279,21 +301,13 @@ func do(ctx context.Context, writer io.Writer, flagSet *flag.FlagSet, args []str
 			panic(e)
 		}()
 
-		var found bool
-		switch {
-		case symbol == "":
-			pkg.packageDoc() // The package exists, so we got some output.
-			found = true
-		case method == "":
-			if pkg.symbolDoc(symbol) {
-				found = true
-			}
-		case pkg.printMethodDoc(symbol, method):
-			found = true
-		case pkg.printFieldDoc(symbol, method):
-			found = true
+		lookupDoc := pkg.lookupDoc
+		if !unexported && !serveHTTP && method != "" && pkg.findTypes(symbol) == nil {
+			// Looking up a method of a missing type is a fatal error,
+			// so there is no later chance to try an unexported type.
+			lookupDoc = pkg.unexportedDoc
 		}
-		if found {
+		if lookupDoc(symbol, method) {
 			if serveHTTP {
 				path, fragment, err := objectPath(userPath, pkg, symbol, method)
 				if err != nil {
@@ -303,6 +317,7 @@ func do(ctx context.Context, writer io.Writer, flagSet *flag.FlagSet, args []str
 			}
 			return nil
 		}
+		failed = append(failed, lookup{pkg, symbol, method})
 	}
 }
 

@@ -1,0 +1,116 @@
+# Issue 33133: go doc should find an unexported symbol requested by name,
+# without needing the -u flag.
+
+env GO111MODULE=on
+
+# Functions, constants, and variables.
+go doc example.com/p.helper
+stdout '^func helper\(\) int$'
+stdout 'helper is an unexported function'
+go doc example.com/p helper
+stdout '^func helper\(\) int$'
+go doc helper
+stdout '^func helper\(\) int$'
+go doc -short example.com/p.limit
+stdout '^const limit = 1$'
+go doc example.com/p.state
+stdout '^var state int$'
+
+# The members of an unexported type remain hidden, unless -u is set.
+go doc example.com/p.config
+stdout '^type config struct {$'
+stdout 'Name string'
+stdout 'Has unexported fields'
+stdout '^func \(config\) Get\(\) int$'
+! stdout 'secret'
+! stdout 'reset'
+go doc -u example.com/p.config
+stdout 'secret +int'
+stdout '^func \(config\) reset\(\)$'
+
+# Methods and fields.
+go doc example.com/p.config.Get
+stdout '^func \(config\) Get\(\) int$'
+go doc example.com/p.config.reset
+stdout '^func \(config\) reset\(\)$'
+go doc example.com/p.config.secret
+stdout 'secret int'
+go doc example.com/p.Client.dial
+stdout '^func \(Client\) dial\(\)$'
+go doc example.com/p.dial
+stdout '^func \(Client\) dial\(\)$'
+
+# An exported match hides an unexported one.
+go doc example.com/p.open
+stdout '^func Open\(\)$'
+! stdout 'func open'
+go doc -c example.com/p.open
+stdout '^func open\(\)$'
+! stdout 'func Open'
+
+# An exported match in a later package is preferred to an unexported match in
+# an earlier one.
+go doc dup.thing
+stdout 'import "example.com/p/b/dup"'
+stdout '^func Thing\(\)$'
+! stdout 'func thing'
+
+# An upper-case argument does not match an unexported symbol, and an exported
+# method is not looked up in unexported types.
+! go doc example.com/p.Helper
+stderr '^doc: no symbol Helper in package example.com/p$'
+! go doc example.com/p.Get
+stderr '^doc: no symbol Get in package example.com/p$'
+
+# Missing symbols are still reported.
+! go doc example.com/p.missing
+stderr '^doc: no symbol missing in package example.com/p$'
+! go doc example.com/p.config.missing
+stderr '^doc: no method or field config.missing in package example.com/p$'
+! go doc example.com/p.missing.reset
+stderr 'symbol missing is not a type in package p'
+
+-- go.mod --
+module example.com/p
+
+go 1.27
+-- p.go --
+package p
+
+// helper is an unexported function.
+func helper() int { return limit }
+
+const limit = 1
+
+var state int
+
+// config is an unexported type.
+type config struct {
+	Name   string
+	secret int
+}
+
+// Get is an exported method.
+func (config) Get() int { return 0 }
+
+// reset is an unexported method.
+func (config) reset() {}
+
+// Client is an exported type.
+type Client struct{}
+
+func (Client) dial() {}
+
+// Open is exported.
+func Open() {}
+
+// open is not exported.
+func open() {}
+-- a/dup/dup.go --
+package dup
+
+func thing() {}
+-- b/dup/dup.go --
+package dup
+
+func Thing() {}

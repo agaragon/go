@@ -800,6 +800,33 @@ func (pkg *Package) findTypeSpec(decl *ast.GenDecl, symbol string) *ast.TypeSpec
 	return nil
 }
 
+// lookupDoc prints the docs for symbol or, if method is not empty, for
+// symbol.method, which may be a method or a field. If both are empty,
+// it prints the docs for the package. It reports whether it found anything.
+func (pkg *Package) lookupDoc(symbol, method string) bool {
+	switch {
+	case symbol == "":
+		pkg.packageDoc() // The package exists, so we got some output.
+		return true
+	case method == "":
+		return pkg.symbolDoc(symbol)
+	default:
+		return pkg.printMethodDoc(symbol, method) || pkg.printFieldDoc(symbol, method)
+	}
+}
+
+// unexportedDoc is like lookupDoc but also matches unexported symbols, as if
+// the -u flag were set. If it prints a type, the type's unexported members
+// remain hidden.
+func (pkg *Package) unexportedDoc(symbol, method string) bool {
+	if method == "" && token.IsExported(symbol) {
+		return false // Do not look for exported methods of unexported types.
+	}
+	unexported, hideMembers = true, true
+	defer func() { unexported, hideMembers = false, false }()
+	return pkg.lookupDoc(symbol, method)
+}
+
 // symbolDoc prints the docs for symbol. There may be multiple matches.
 // If symbol matches a type, output includes its methods factories and associated constants.
 // If there is no top-level symbol, symbolDoc looks for methods that match.
@@ -903,6 +930,10 @@ func (pkg *Package) valueDoc(value *doc.Value, printed map[*ast.GenDecl]bool) {
 // typeDoc prints the docs for a type, including constructors and other items
 // related to it.
 func (pkg *Package) typeDoc(typ *doc.Type) {
+	if hideMembers {
+		defer func(u bool) { unexported = u }(unexported)
+		unexported = false
+	}
 	decl := typ.Decl
 	spec := pkg.findTypeSpec(decl, typ.Name)
 	trimUnexportedElems(spec)
