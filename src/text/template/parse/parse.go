@@ -156,11 +156,15 @@ func New(name string, funcs ...map[string]any) *Tree {
 // The receiver is only used when the node does not have a pointer to the tree inside,
 // which can occur in old code.
 func (t *Tree) ErrorContext(n Node) (location, context string) {
-	pos := int(n.Position())
 	tree := n.tree()
 	if tree == nil {
 		tree = t
 	}
+	if tree == nil {
+		tree = new(Tree) // The node was not created by the parser.
+	}
+	// The position may be out of range if the node was modified after parsing.
+	pos := min(int(n.Position()), len(tree.text))
 	text := tree.text[:pos]
 	byteNum := strings.LastIndex(text, "\n")
 	if byteNum == -1 {

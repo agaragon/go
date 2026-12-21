@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"internal/testenv"
+	"io"
 	"os"
 	"strings"
 	"testing"
@@ -1196,23 +1197,23 @@ func TestErrors(t *testing.T) {
 		},
 		{
 			`<input type=button value=onclick=>`,
-			`html/template:z: "=" in unquoted attr: "onclick="`,
+			`html/template:z:1: "=" in unquoted attr: "onclick="`,
 		},
 		{
 			`<input type=button value= onclick=>`,
-			`html/template:z: "=" in unquoted attr: "onclick="`,
+			`html/template:z:1: "=" in unquoted attr: "onclick="`,
 		},
 		{
 			`<input type=button value= 1+1=2>`,
-			`html/template:z: "=" in unquoted attr: "1+1=2"`,
+			`html/template:z:1: "=" in unquoted attr: "1+1=2"`,
 		},
 		{
 			"<a class=`foo>",
-			"html/template:z: \"`\" in unquoted attr: \"`foo\"",
+			"html/template:z:1: \"`\" in unquoted attr: \"`foo\"",
 		},
 		{
 			`<a style=font:'Arial'>`,
-			`html/template:z: "'" in unquoted attr: "font:'Arial'"`,
+			`html/template:z:1: "'" in unquoted attr: "font:'Arial'"`,
 		},
 		{
 			`<a=foo>`,
@@ -2535,5 +2536,84 @@ func TestEscapeErrorMemoization(t *testing.T) {
 	var buf strings.Builder
 	if err := tmpl.ExecuteTemplate(&buf, "t0", nil); err == nil {
 		t.Fatal("ExecuteTemplate succeeded, want error")
+	}
+}
+
+// Issue 19408: errors found in the text of a template should have a location.
+func TestTextErrorLocation(t *testing.T) {
+	tests := []struct {
+		name, input, want string
+	}{
+		{
+			"attribute name",
+			"<p>\n</p>\n<option selected</option>\n",
+			`html/template:z:3: "<" in attribute name: `,
+		},
+		{
+			"attribute name on its own line",
+			"<option\n\n  selected</option>\n",
+			`html/template:z:3: "<" in attribute name: `,
+		},
+		{
+			"missing attribute name",
+			"<a\n =b>",
+			`html/template:z:2: expected space, attr name, or end of tag`,
+		},
+		{
+			"unquoted attribute value",
+			"\n<a title=x\"y>",
+			`html/template:z:2: "\"" in unquoted attr: `,
+		},
+		{
+			"after an action",
+			"{{.}}\n{{- /* comment */ -}}\n<p>\n<a b<c>",
+			`html/template:z:4: "<" in attribute name: `,
+		},
+		{
+			"ambiguous slash",
+			"<script>\n{{if .}}x{{end}}\n/ 2</script>",
+			`html/template:z:3: '/' could start a division or regexp: `,
+		},
+		{
+			"unfinished escape",
+			"<script>\nf('\\{{.}}')</script>",
+			`html/template:z:2: unfinished escape sequence in JS string: `,
+		},
+		{
+			"called template",
+			"{{define \"y\"}}\n<a b<c>{{end}}\n\n{{template \"y\"}}",
+			`html/template:z:2: "<" in attribute name: `,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			tmpl := Must(New("z").Parse(test.input))
+			err := tmpl.Execute(io.Discard, true)
+			if err == nil {
+				t.Fatal("unexpected success")
+			}
+			if got := err.Error(); !strings.HasPrefix(got, test.want) {
+				t.Errorf("got error\n\t%s\nwant prefix\n\t%s", got, test.want)
+			}
+		})
+	}
+}
+
+// Text nodes need not match the source of the template, or even have one.
+// Reporting an error in such a node should not panic.
+func TestTextErrorLocationModifiedTree(t *testing.T) {
+	const bad = "a much longer text\n\n<a b<c>"
+	const want = `"<" in attribute name: `
+
+	tmpl := Must(New("z").Parse("x"))
+	tmpl.Tree.Root.Nodes[0].(*parse.TextNode).Text = []byte(bad)
+	if err := tmpl.Execute(io.Discard, nil); err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("modified node: got error %v, want %s", err, want)
+	}
+
+	tmpl = Must(New("z").Parse("x"))
+	tmpl.Tree.Root.Nodes[0] = &parse.TextNode{NodeType: parse.NodeText, Text: []byte(bad)}
+	if err := tmpl.Execute(io.Discard, nil); err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("new node: got error %v, want %s", err, want)
 	}
 }
