@@ -577,3 +577,29 @@ func Issue61730() {
 		nil,
 	}
 }
+
+// --------------------------------------- //
+//   Code generation for the slice         //
+//   pointer when the capacity may be 0    //
+// --------------------------------------- //
+
+func SliceFrom(x []int, i int) []int {
+	// amd64:"TESTQ" "CMOVQEQ" -"NEGQ" -"SARQ"
+	return x[i:]
+}
+
+func SliceFromTo(x []int, i, j int) []int {
+	// amd64:"TESTQ" "CMOVQEQ" -"NEGQ" -"SARQ"
+	return x[i:j]
+}
+
+func SliceStringFrom(s string, i int) string {
+	// amd64:"TESTQ" "CMOVQEQ" -"NEGQ" -"SARQ"
+	return s[i:]
+}
+
+func SliceFromConst(x []byte) []byte {
+	// A constant offset would need an extra register.
+	// amd64:-"CMOVQEQ"
+	return x[1:]
+}
