@@ -1217,3 +1217,43 @@ func div_ndivis6_int64(i int64) (int64, bool) {
 	// arm64: -"RO[RL]"
 	return i / 6, i%6 != 0
 }
+
+// Comparisons of a quotient with a constant (issue 28861).
+
+func divEq_uint64(x uint64) bool {
+	// amd64: -"MULQ" "CMPQ [A-Z]+, [$]9"
+	// arm64: -"UMULH" "CMP [$]9"
+	return x/10 == 7
+}
+
+func divEqZero_uint32(x uint32) bool {
+	// amd64: -"IMUL" "CMPL AX, [$]9"
+	return x/10 == 0
+}
+
+func divGt_uint32(x uint32) bool {
+	// amd64: -"IMUL" "CMPL AX, [$]2759"
+	return x/60 > 45
+}
+
+func divLt_int64(x int64) bool {
+	// amd64: -"IMUL" "CMPQ AX, [$]1000"
+	return x/100 < 10
+}
+
+func divNeqNeg_int32(x int32) bool {
+	// amd64: -"IMUL" "CMPL [A-Z]+, [$]6"
+	return x/7 != -3
+}
+
+func divEqPow2_int64(x int64) bool {
+	// amd64: -"SAR"
+	return x/8 == 5
+}
+
+// The quotient is needed anyway.
+func divCmpTwoUses(x uint64) (uint64, bool) {
+	// amd64: "MULQ"
+	q := x / 10
+	return q, q == 7
+}

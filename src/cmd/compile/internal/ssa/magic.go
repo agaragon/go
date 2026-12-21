@@ -302,3 +302,45 @@ type UmagicData struct {
 	S int64  // ⎡log2(c)⎤
 	M uint64 // ⎡2^(n+s)/c⎤ - 2^n
 }
+
+// UdivRange computes the interval of the n-bit unsigned values x,
+// lo <= x <= hi, for which x/c == k.
+// It reports false if hi doesn't fit in n bits or if c is 0.
+// Only the low n bits of c and k are used.
+func UdivRange(n uint, c, k int64) (lo, hi uint64, ok bool) {
+	mask := ^uint64(0) >> (64 - n)
+	d := uint64(c) & mask
+	if d == 0 {
+		return 0, 0, false
+	}
+	over, lo := bits.Mul64(d, uint64(k)&mask)
+	hi, carry := bits.Add64(lo, d-1, 0)
+	if over != 0 || carry != 0 || hi > mask {
+		return 0, 0, false
+	}
+	return lo, hi, true
+}
+
+// SdivRange computes the interval of the n-bit signed values x,
+// lo <= x <= hi, for which x/c == k.
+// It reports false if lo or hi doesn't fit in n bits or if c is not positive.
+func SdivRange(n uint, c, k int64) (lo, hi int64, ok bool) {
+	if c <= 0 {
+		return 0, 0, false
+	}
+	// Division truncates toward zero, so the intervals for k and -k are
+	// symmetric, and the one for 0 has values of both signs.
+	max := int64(1)<<(n-1) - 1
+	limit := (max - (c - 1)) / c
+	if k < -limit || k > limit {
+		return 0, 0, false
+	}
+	lo, hi = k*c, k*c
+	if k >= 0 {
+		hi += c - 1
+	}
+	if k <= 0 {
+		lo -= c - 1
+	}
+	return lo, hi, true
+}
