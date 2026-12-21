@@ -1103,3 +1103,51 @@ func cmpuConstFoldGTMax(x uint64) bool {
 	// s390x:"MOVD [$]1, R2" -"CMPU"
 	return c+0xffffffff > 0xffffffff
 }
+
+// -------------------------------------------- //
+// Adjacent bytes with constants (issues 17106 and 43248)
+
+func AdjacentBytesSlice(b []byte) bool {
+	// amd64:`CMPL \(AX\), [$]1178882085` -`CMPB`
+	// arm64:`MOVWU \(R0\)` -`MOVBU`
+	return len(b) >= 4 && b[0] == '%' && b[1] == 'P' && b[2] == 'D' && b[3] == 'F'
+}
+
+func AdjacentBytesString(s string) int {
+	if len(s) < 3 {
+		return 0
+	}
+	// amd64:`CMPW \(AX\), [$]25185` `CMPB 2\(AX\), [$]99`
+	if s[0] == 'a' && s[1] == 'b' && s[2] == 'c' {
+		return 1
+	}
+	return 2
+}
+
+func AdjacentBytesArray(x *[16]byte) bool {
+	// amd64:`CMPQ \(AX\), [$]0`
+	return x[0] == 0 && x[1] == 0 &&
+		x[2] == 0 && x[3] == 0 &&
+		x[4] == 0 && x[5] == 0 &&
+		x[6] == 0 && x[7] == 0 &&
+		// amd64:`CMPL 8\(AX\), [$]65535` -`CMPB`
+		x[8] == 0xff && x[9] == 0xff &&
+		x[10] == 0 && x[11] == 0
+}
+
+func AdjacentBytesNotEqual(b []byte) int {
+	if len(b) < 2 {
+		return 0
+	}
+	// amd64:`CMPW \(AX\), [$]25185` -`CMPB`
+	if b[0] != 'a' || b[1] != 'b' {
+		return 1
+	}
+	return 2
+}
+
+// Loading b[1] before comparing b[0] is not possible here.
+func AdjacentBytesUnknownLen(b []byte) bool {
+	// amd64:`CMPB \(AX\), [$]97` `CMPB 1\(AX\), [$]98`
+	return b[0] == 'a' && b[1] == 'b'
+}
