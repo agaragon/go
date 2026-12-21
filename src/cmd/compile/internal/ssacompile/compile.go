@@ -430,6 +430,7 @@ var passes = [...]ssa.Pass{
 	{Name: "divmod", Fn: divmodPass, Required: true},
 	{Name: "middle opt", Fn: opt, Required: true},
 	{Name: "known bits", Fn: ssa.KnownBits},
+	{Name: "combine compares", Fn: combineCompares},
 	{Name: "early fuse", Fn: fuseEarly},
 	{Name: "expand calls", Fn: expandCalls, Required: true},
 	{Name: "decompose builtin", Fn: postExpandCallsDecompose, Required: true},
@@ -503,6 +504,10 @@ var passOrder = [...]constraint{
 	{"generic cse", "prove"},
 	// deadcode after prove to eliminate all new dead blocks.
 	{"prove", "generic deadcode"},
+	// combine compares needs bounds checks to be gone, and
+	// slices and strings not to be decomposed yet.
+	{"prove", "combine compares"},
+	{"combine compares", "decompose builtin"},
 	// divisible after prove to let prove analyze div and mod
 	{"prove", "divisible"},
 	// divmod after divisible to avoid rewriting subexpressions of ones divisible will handle
