@@ -16,17 +16,19 @@ stdout '^const limit = 1$'
 go doc example.com/p.state
 stdout '^var state int$'
 
-# The members of an unexported type remain hidden, unless -u is set.
+# An unexported type, with its unexported members, as with -u.
 go doc example.com/p.config
 stdout '^type config struct {$'
-stdout 'Name string'
-stdout 'Has unexported fields'
+stdout 'secret int'
 stdout '^func \(config\) Get\(\) int$'
-! stdout 'secret'
-! stdout 'reset'
-go doc -u example.com/p.config
-stdout 'secret +int'
 stdout '^func \(config\) reset\(\)$'
+
+# An exported type requested by its exact name still hides them.
+go doc example.com/p.Client
+stdout '^type Client struct {$'
+stdout 'Has unexported fields'
+! stdout 'addr string'
+! stdout 'dial'
 
 # Methods and fields.
 go doc example.com/p.config.Get
@@ -40,20 +42,13 @@ stdout '^func \(Client\) dial\(\)$'
 go doc example.com/p.dial
 stdout '^func \(Client\) dial\(\)$'
 
-# An exported match hides an unexported one.
+# A lower-case argument matches both exported and unexported symbols.
 go doc example.com/p.open
 stdout '^func Open\(\)$'
-! stdout 'func open'
+stdout '^func open\(\)$'
 go doc -c example.com/p.open
 stdout '^func open\(\)$'
 ! stdout 'func Open'
-
-# An exported match in a later package is preferred to an unexported match in
-# an earlier one.
-go doc dup.thing
-stdout 'import "example.com/p/b/dup"'
-stdout '^func Thing\(\)$'
-! stdout 'func thing'
 
 # An upper-case argument does not match an unexported symbol, and an exported
 # method is not looked up in unexported types.
@@ -97,7 +92,9 @@ func (config) Get() int { return 0 }
 func (config) reset() {}
 
 // Client is an exported type.
-type Client struct{}
+type Client struct {
+	addr string
+}
 
 func (Client) dial() {}
 
@@ -106,11 +103,3 @@ func Open() {}
 
 // open is not exported.
 func open() {}
--- a/dup/dup.go --
-package dup
-
-func thing() {}
--- b/dup/dup.go --
-package dup
-
-func Thing() {}

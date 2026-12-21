@@ -471,8 +471,8 @@
 //		-u
 //			Show documentation for unexported as well as exported
 //			symbols, methods, and fields.
-//			An unexported symbol, method, or field requested by name is
-//			shown even without -u if nothing exported matches.
+//			This is the default if the requested symbol, method, or field
+//			starts with a lower-case letter.
 //
 // # Print Go environment information
 //
