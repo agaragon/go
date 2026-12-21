@@ -33,6 +33,16 @@ func ConvertToByteSlice(a, b, c string) []byte {
 	return []byte(a + b + c)
 }
 
+func AppendStringToBytes(a, b string) []byte { // Issue #47454
+	// amd64:`.*runtime.concatbyte2` -`.*runtime.stringtoslicebyte` -`.*runtime.growslice`
+	return append([]byte(a), b...)
+}
+
+func AppendBytesToBytes(a string, b []byte, c string) []byte {
+	// amd64:`.*runtime.concatbyte3` -`.*runtime.stringtoslicebyte` -`.*runtime.growslice`
+	return append(append([]byte(a), b...), c...)
+}
+
 // Loading from read-only symbols should get transformed into constants.
 func ConstantLoad() {
 	// 12592 = 0x3130

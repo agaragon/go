@@ -1423,6 +1423,9 @@ func (o *orderState) expr1(walkstate *walkState, n, lhs ir.Node) ir.Node {
 	case ir.OAPPEND:
 		// Check for append(x, make([]T, y)...) .
 		n := n.(*ir.CallExpr)
+		if conv := appendToStringConv(n); conv != nil {
+			return o.expr(walkstate, conv, lhs)
+		}
 		if isAppendOfMake(n) {
 			n.Args[0] = o.expr(walkstate, n.Args[0], nil) // order x
 			mk := n.Args[1].(*ir.MakeExpr)
@@ -1642,4 +1645,53 @@ func (o *orderState) as2ok(walkstate *walkState, n *ir.AssignListStmt) {
 
 	o.out = append(o.out, n)
 	o.stmt(walkstate, typecheck.Stmt(o.walkstate.curfunc, as))
+}
+
+// appendToStringConv rewrites append([]byte(s), t...) to []byte(s + t),
+// which needs only one allocation. t can be a string or a byte slice.
+// It returns nil if n doesn't have that form.
+func appendToStringConv(n *ir.CallExpr) *ir.ConvExpr {
+	if !n.IsDDD || len(n.Args) != 2 {
+		return nil
+	}
+	x := n.Args[0]
+	if call, ok := x.(*ir.CallExpr); ok && call.Op() == ir.OAPPEND && len(call.Init()) == 0 {
+		// append(append([]byte(s), t...), u...)
+		if conv := appendToStringConv(call); conv != nil {
+			x = conv
+		}
+	}
+	// Leave the zero-copy conversion OSTR2BYTESTMP alone:
+	// it doesn't allocate.
+	if x.Op() != ir.OSTR2BYTES || len(x.Init()) != 0 {
+		return nil
+	}
+	conv := x.(*ir.ConvExpr)
+
+	t := n.Args[1]
+	switch {
+	case t.Type().IsString():
+	case t.Type().IsSlice() && t.Type().Elem().Kind() == types.TUINT8:
+		// []byte(s + t) always copies t, so there is no need for a real string.
+		c := ir.NewConvExpr(t.Pos(), ir.OBYTES2STRTMP, types.Types[types.TSTRING], t)
+		c.SetTypecheck(1)
+		t = c
+	default:
+		return nil
+	}
+
+	var list []ir.Node
+	if add, ok := conv.X.(*ir.AddStringExpr); ok {
+		list = append(list, add.List...)
+	} else {
+		list = append(list, conv.X)
+	}
+	add := ir.NewAddStringExpr(n.Pos(), append(list, t))
+	add.SetType(types.Types[types.TSTRING])
+	add.SetTypecheck(1)
+
+	res := ir.NewConvExpr(n.Pos(), ir.OSTR2BYTES, n.Type(), add)
+	res.SetEsc(conv.Esc())
+	res.SetTypecheck(1)
+	return res
 }
