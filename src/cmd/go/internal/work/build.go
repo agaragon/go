@@ -466,6 +466,7 @@ func runBuild(ctx context.Context, cmd *base.Command, args []string) {
 	moduleLoader := modload.NewLoader()
 	moduleLoader.InitWorkfile()
 	BuildInit(moduleLoader)
+	CheckBuildTags()
 	b := NewBuilder("", moduleLoader.VendorDirOrEmpty)
 	defer func() {
 		if err := b.Close(); err != nil {
@@ -702,6 +703,7 @@ func runInstall(ctx context.Context, cmd *base.Command, args []string) {
 
 	moduleLoader.InitWorkfile()
 	BuildInit(moduleLoader)
+	CheckBuildTags()
 	pkgs := load.PackagesAndErrors(moduleLoader, ctx, load.PackageOpts{AutoVCS: true}, args)
 	if cfg.ModulesEnabled && !moduleLoader.HasModRoot() {
 		haveErrors := false
@@ -871,6 +873,7 @@ func installOutsideModule(ld *modload.Loader, ctx context.Context, args []string
 	ld.AllowMissingModuleImports()
 	modload.Init(ld)
 	BuildInit(ld)
+	CheckBuildTags()
 
 	// Load packages. Ignore non-main packages.
 	// Print a warning if an argument contains "..." and matches no main packages.

@@ -53,6 +53,21 @@ func makeCfgChangedEnv() []string {
 	return slices.Clip(env)
 }
 
+// CheckBuildTags reports a fatal error if the -tags flag sets the "ignore" tag.
+//
+// By convention that tag marks files that are not part of their package,
+// including many in the standard library. Setting it breaks the build of any
+// package that depends on the runtime, with confusing errors about its
+// dependencies, so commands that build packages call CheckBuildTags before
+// loading them.
+// 'go list' does not, since it can use the tag to find such files.
+func CheckBuildTags() {
+	if slices.Contains(cfg.BuildContext.BuildTags, "ignore") {
+		base.Fatalf("go: cannot set build tag \"ignore\": it marks files to be excluded from builds\n" +
+			"\tTo build or run an ignored file, name it on the command line without setting the tag.")
+	}
+}
+
 func BuildInit(ld *modload.Loader) {
 	if buildInitStarted {
 		base.Fatalf("go: internal error: work.BuildInit called more than once")

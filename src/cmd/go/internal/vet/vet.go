@@ -150,6 +150,7 @@ func run(ctx context.Context, cmd *base.Command, args []string) {
 	defer span.Done()
 
 	work.BuildInit(moduleLoader)
+	work.CheckBuildTags()
 
 	// Flag theory:
 	//

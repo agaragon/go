@@ -1,0 +1,69 @@
+# Setting the "ignore" build tag selects files throughout the standard library
+# that are not meant to be built with their packages, so commands that build
+# should report a clear error instead of a list of confusing load errors.
+# Verifies golang.org/issue/46751.
+
+! go build -tags=ignore .
+stderr '^go: cannot set build tag "ignore"'
+! stderr 'found packages|not an importable package'
+
+! go build -tags=foo,ignore .
+stderr '^go: cannot set build tag "ignore"'
+
+! go build -tags 'foo ignore' .
+stderr '^go: cannot set build tag "ignore"'
+
+! go install -tags=ignore .
+stderr '^go: cannot set build tag "ignore"'
+! stderr 'found packages|not an importable package'
+
+! go install -tags=ignore example.com/cmd/a@v1.0.0
+stderr '^go: cannot set build tag "ignore"'
+
+! go run -tags=ignore .
+stderr '^go: cannot set build tag "ignore"'
+
+! go test -tags=ignore .
+stderr '^go: cannot set build tag "ignore"'
+! stderr 'found packages|not an importable package'
+
+! go vet -tags=ignore .
+stderr '^go: cannot set build tag "ignore"'
+! stderr 'found packages|not an importable package'
+
+env GOFLAGS=-tags=ignore
+! go build .
+stderr '^go: cannot set build tag "ignore"'
+go env GOOS
+env GOFLAGS=
+
+# 'go list' can still use the tag to find ignored files.
+go list -tags=ignore -f '{{.GoFiles}}' .
+stdout '^\[gen.go main.go\]$'
+go list -e -deps -tags=ignore .
+stdout '^example.com/m$'
+
+# Other tags are unaffected, including ones that contain "ignore".
+[short] stop
+go build -tags=ignored,foo .
+
+# An ignored file can still be run by naming it, without setting the tag.
+go run gen.go
+stderr '^generated$'
+
+-- go.mod --
+module example.com/m
+
+go 1.24
+-- main.go --
+package main
+
+func main() {}
+-- gen.go --
+//go:build ignore
+
+package main
+
+func init() { println("generated") }
+
+func main() {}
