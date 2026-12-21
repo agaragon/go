@@ -60,6 +60,16 @@ func BuildInit(ld *modload.Loader) {
 	buildInitStarted = true
 	base.AtExit(closeBuilders)
 
+	// By convention the "ignore" tag marks files that are not part of their
+	// package, including many in the standard library. Setting it breaks the
+	// build of any package that depends on the runtime, with confusing errors
+	// about its dependencies, so reject it before loading packages.
+	// 'go list' can still use the tag to find such files.
+	if cfg.CmdName != "list" && slices.Contains(cfg.BuildContext.BuildTags, "ignore") {
+		base.Fatalf("go: cannot set build tag \"ignore\": it marks files to be excluded from builds\n" +
+			"\tTo build or run an ignored file, name it on the command line without setting the tag.")
+	}
+
 	if cfg.GORESTRICTEDBUILD != "0" && cfg.GORESTRICTEDBUILD != "1" {
 		base.Fatalf("go: invalid GORESTRICTEDBUILD value %q (must be 0 or 1)", cfg.GORESTRICTEDBUILD)
 	}
