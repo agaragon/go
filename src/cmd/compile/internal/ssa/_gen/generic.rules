@@ -1104,6 +1104,13 @@
 (SliceMake (AddPtr <t> x (And64 y (Slicemask _))) w:(Const64 [c]) z) && c > 0 => (SliceMake (AddPtr <t> x y) w z)
 (SliceMake (AddPtr <t> x (And32 y (Slicemask _))) w:(Const32 [c]) z) && c > 0 => (SliceMake (AddPtr <t> x y) w z)
 
+// On amd64, clear the pointer offset of a slice with capacity 0 with a conditional move,
+// which is shorter than computing a mask. See issue 47969.
+// Do this only in late opt, so that prove can remove the Slicemask first.
+// Skip constant offsets, as a conditional move needs them in a register.
+(And64 <t> y m:(Slicemask x)) && y.Op != ssaop.OpConst64 && m.Uses == 1 && config.Arch == "amd64" && v.Block.Func.Pass.Name == "late opt" =>
+  (CondSelect <t> x y (Eq64 <typ.Bool> x (Const64 <x.Type> [0])))
+
 // interface ops
 (ConstInterface) =>
   (IMake

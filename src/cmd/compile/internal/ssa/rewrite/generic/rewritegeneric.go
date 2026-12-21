@@ -3815,6 +3815,8 @@ func rewriteValue_OpAnd64(v *ssa.Value) bool {
 	v_1 := v.Args[1]
 	v_0 := v.Args[0]
 	b := v.Block
+	config := b.Func.Config
+	typ := &b.Func.Config.Types
 	// match: (And64 (Const64 [c]) (Const64 [d]))
 	// result: (Const64 [c&d])
 	for {
@@ -4014,6 +4016,32 @@ func rewriteValue_OpAnd64(v *ssa.Value) bool {
 				v.AddArg2(x, y)
 				return true
 			}
+		}
+		break
+	}
+	// match: (And64 <t> y m:(Slicemask x))
+	// cond: y.Op != ssaop.OpConst64 && m.Uses == 1 && config.Arch == "amd64" && v.Block.Func.Pass.Name == "late opt"
+	// result: (CondSelect <t> x y (Eq64 <typ.Bool> x (Const64 <x.Type> [0])))
+	for {
+		t := v.Type
+		for _i0 := 0; _i0 <= 1; _i0, v_0, v_1 = _i0+1, v_1, v_0 {
+			y := v_0
+			m := v_1
+			if m.Op != ssaop.OpSlicemask {
+				continue
+			}
+			x := m.Args[0]
+			if !(y.Op != ssaop.OpConst64 && m.Uses == 1 && config.Arch == "amd64" && v.Block.Func.Pass.Name == "late opt") {
+				continue
+			}
+			v.Reset(ssaop.OpCondSelect)
+			v.Type = t
+			v0 := b.NewValue0(v.Pos, ssaop.OpEq64, typ.Bool)
+			v1 := b.NewValue0(v.Pos, ssaop.OpConst64, x.Type)
+			v1.AuxInt = ssa.Int64ToAuxInt(0)
+			v0.AddArg2(x, v1)
+			v.AddArg3(x, y, v0)
+			return true
 		}
 		break
 	}
