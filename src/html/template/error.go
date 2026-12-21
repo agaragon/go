@@ -6,6 +6,7 @@ package template
 
 import (
 	"fmt"
+	"strings"
 	"text/template/parse"
 )
 
@@ -235,6 +236,9 @@ func (e *Error) Error() string {
 	switch {
 	case e.Node != nil:
 		loc, _ := (*parse.Tree)(nil).ErrorContext(e.Node)
+		if e.Node.Type() == parse.NodeText {
+			loc = loc[:strings.LastIndex(loc, ":")] // Omit the column, which is approximate.
+		}
 		return fmt.Sprintf("html/template:%s: %s", loc, e.Description)
 	case e.Line != 0:
 		return fmt.Sprintf("html/template:%s:%d: %s", e.Name, e.Line, e.Description)

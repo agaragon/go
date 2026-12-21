@@ -762,6 +762,12 @@ func (e *escaper) escapeText(c context, n *parse.TextNode) context {
 	s, written, i, b := n.Text, 0, 0, new(bytes.Buffer)
 	for i != len(s) {
 		c1, nread := contextAfterText(c, s[i:])
+		if c.state != stateError && c1.state == stateError {
+			// Locate the error at s[i:], not at the start of n.
+			loc, j := *n, eatWhiteSpace(s, i)
+			loc.Pos, loc.Text = n.Pos+parse.Pos(j), s[j:]
+			c1.err.Node = &loc
+		}
 		i1 := i + nread
 		if c.state == stateText || c.state == stateRCDATA {
 			end := i1
